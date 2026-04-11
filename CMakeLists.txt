@@ -53,9 +53,12 @@ target_include_directories(us_sonar_v2 PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
 )
 
+add_subdirectory(mylib)
+
 # Add any user requested libraries
 target_link_libraries(us_sonar_v2 
-        pico_cyw43_arch_lwip_poll
+        mylib
+        hardware_i2c
         )
 
 pico_add_extra_outputs(us_sonar_v2)
