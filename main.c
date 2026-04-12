@@ -15,6 +15,9 @@
 
 #include "hardware/i2c.h"
 
+#include "mylib/BMP085.h"
+#include "mylib/HDC2080.h"
+
 // #define NUM_SAMPLES 1000
 // #define FRQ_SEL_PIN 9
 
@@ -24,15 +27,11 @@
 
 // uint16_t captureBuffer[NUM_SAMPLES];
 
-bool reserved_addr(uint8_t addr) {
-    return (addr & 0x78) == 0 || (addr & 0x78) == 0x78;
-}
-
 int main() 
 {
     stdio_init_all(); 
     // udp_init_HAL();
-    sleep_ms(3000);
+    sleep_ms(10000);
     // //TUSS4470 config////////////////////////////////////////////////////////////////////////////////////////////////////////
     
     // tx_buff[0] = 0x00;
@@ -82,35 +81,17 @@ int main()
 
     // sleep_ms(1000);
 
-    i2c_init(i2c_default, 100 * 1000);
+    i2c_init(i2c0, 100 * 1000);
     gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_I2C);
     gpio_set_function(PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C);
     gpio_pull_up(PICO_DEFAULT_I2C_SDA_PIN);
     gpio_pull_up(PICO_DEFAULT_I2C_SCL_PIN);
 
-    
-    printf("\nI2C Bus Scan\n");
-    printf("   0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F\n");
+    bmp085_calib_t bmp;
+    bmp085_init(i2c0);
+    bmp085_read_calibration(i2c0, 0x77, &bmp);
 
-    for (int addr = 0; addr < (1 << 7); ++addr) {
-        if (addr % 16 == 0) {
-            printf("%02x ", addr);
-        }
 
-        int ret;
-        uint8_t rxdata;
-        if (reserved_addr(addr))
-            ret = PICO_ERROR_GENERIC;
-        else
-            ret = i2c_read_blocking(i2c_default, addr, &rxdata, 1, false);
-
-        printf(ret < 0 ? "." : "@");
-        printf(addr % 16 == 15 ? "\n" : "  ");
-    }
-    printf("Done.\n");
-    uint8_t reg = 0x00;
-    uint8_t buf[2];
-    uint8_t data[2];
     while(1) 
     {  
         // cyw43_arch_poll(); 
@@ -125,33 +106,11 @@ int main()
         // udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
         // udp_send_data_HAL("\n");
         // sleep_ms(100);
-      
 
-       // TRIGGER
-    buf[0] = 0x0F;
-    buf[1] = 0x01;
-    i2c_write_blocking(i2c0, 0x40, buf, 2, false);
-
-    sleep_ms(20);
-
-    // SET REGISTER POINTER
-    reg = 0x00;
-    i2c_write_blocking(i2c0, 0x40, &reg, 1, true);
-
-    // READ TEMP
-    i2c_read_blocking(i2c0, 0x40, data, 2, false);
-
-    uint16_t raw = data[0] | (data[1] << 8);
-    float temperature = ((float)raw / 65536.0f) * 165.0f - 40.0f;
-
-    uint8_t reg = 0x02;
-
-    i2c_write_blocking(i2c0, 0x40, &reg, 1, true);
-    i2c_read_blocking(i2c0, 0x40, data, 2, false);
-
-    uint16_t raw_h = data[0] | (data[1] << 8);
-    float humidity = ((float)raw_h / 65536.0f) * 100.0f;
-    printf("%.2f, %.2f%%\n", temperature, humidity);
-    sleep_ms(2000);
+        float p = bmp085_get_pressure_hpa(i2c0, &bmp);
+        float t = hdc2080_read_temperature(i2c0);
+        float h = hdc2080_read_humidity(i2c0);
+        printf("pressure = %.2f hPa | temperature = %.2f C | humidity = %.2f%%\n", p,t,h);
+        sleep_ms(2000);
     }
 }

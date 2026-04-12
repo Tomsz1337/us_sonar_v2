@@ -1,5 +1,7 @@
 add_library(mylib STATIC
     ${CMAKE_CURRENT_LIST_DIR}/TUSS4470.c
+    ${CMAKE_CURRENT_LIST_DIR}/BMP085.c
+    ${CMAKE_CURRENT_LIST_DIR}/HDC2080.c
     ${CMAKE_CURRENT_LIST_DIR}/spi_hal.c
     ${CMAKE_CURRENT_LIST_DIR}/wifi_hal.c
     ${CMAKE_CURRENT_LIST_DIR}/pulse_gen.c
@@ -21,6 +23,7 @@ target_link_libraries(mylib
     hardware_pwm
     hardware_clocks
     hardware_adc
+    hardware_i2c
 )
 
 target_compile_definitions(mylib PRIVATE RP2040)
