@@ -33,7 +33,6 @@ void TUSS4470_read(TUSS4470_settings *sSettings, uint8_t addr, uint8_t *tx_buff,
 	tx_buff[0] |= SPI_oddParity(tx_buff[0], tx_buff[1]);
 
 	SPI_HAL_read(&sSettings->TUSS4470_SPI_Config, tx_buff, rx_buff, 2);
-
 }
 
 void TUSS4470_init(TUSS4470_settings *sSettings, uint8_t *tx_buff)

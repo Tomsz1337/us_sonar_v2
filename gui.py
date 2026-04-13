@@ -31,7 +31,6 @@ data = np.zeros((NUM_SAMPLES, MAX_COLS), dtype=np.uint16)
 buffer = b""
 recording = False
 
-
 # =========================
 # FUNCTION: CSV NAME CHECK
 # =========================
@@ -108,7 +107,6 @@ def median_flt(data, size = 3):
 # =========================
 
 def update():
-    
     global buffer, recording, data
 
     visible_samples = slider_y.value()
@@ -120,31 +118,66 @@ def update():
         while True:
             data_in, address = sock.recvfrom(2048)
 
-            if data_in.startswith(b"sp\n"):
-                buffer = b""
-                recording = True
-                continue
+            # always append raw data
+            buffer += data_in
 
-            if data_in.endswith(b"\n") and recording:
-                buffer += data_in[:-1]
-                recording = False
+            # =========================
+            # SENSOR FRAME: sd ... ds
+            # =========================
+            while True:
+                start = buffer.find(b"sd\n")
+                end = buffer.find(b"ds\n")
 
-                num_samples_recv = len(buffer) // 2
-                if num_samples_recv != NUM_SAMPLES:
-                    print(f"Warning: expected {NUM_SAMPLES}, got {num_samples_recv}")
+                if start == -1 or end == -1 or end <= start:
+                    break
+
+                frame = buffer[start + 3:end]
+                buffer = buffer[end + 3:]
+
+                if len(frame) == 6:
+                    press, temp, hum = struct.unpack("<3H", frame)
+                    print(temp / 10, hum / 10, press / 10)
+                else:
+                    print("Bad sensor frame:", len(frame))
+
+            # =========================
+            # SAMPLE FRAME: sp ... \n
+            # =========================
+            while True:
+                start = buffer.find(b"sp\n")
+                if start == -1:
+                    break
+
+                end = buffer.find(b"\n", start + 3)
+                if end == -1:
+                    break
+
+                frame = buffer[start + 3:end]
+                buffer = buffer[end + 1:]
+
+                num_samples = len(frame) // 2
+
+                if num_samples != NUM_SAMPLES:
+                    print(f"Warning: expected {NUM_SAMPLES}, got {num_samples}")
                     continue
 
-                samples = struct.unpack(f"<{NUM_SAMPLES}H", buffer)
+                samples = struct.unpack(f"<{num_samples}H", frame)
+
                 writer.writerow(samples)
                 csvfile.flush()
-                print(f"Wrote {num_samples_recv} samples to CSV")
+
+                print(f"Received {num_samples} samples")
 
                 frame = np.array(samples, dtype=np.uint16)
+
                 frame_tvg = apply_tvg(frame[:, np.newaxis], gain).flatten()
+
                 if med_flt_but.isChecked():
                     frame_tvg = median_flt(frame_tvg)
+
                 cut_th = slider_cut.value()
                 frame_tvg[frame_tvg < cut_th] = 0
+
                 data = np.roll(data, -1, axis=1)
                 data[:, -1] = frame_tvg
 
@@ -152,10 +185,8 @@ def update():
 
                 view_data = data.T[:, :visible_samples]
                 img.setImage(view_data, autoLevels=False)
-                update_marker_label()
 
-            elif recording:
-                buffer += data_in
+                update_marker_label()
 
     except BlockingIOError:
         pass
@@ -362,3 +393,4 @@ update_marker_label()
 # =========================
 main_win.show()
 QtWidgets.QApplication.instance().exec_()
+

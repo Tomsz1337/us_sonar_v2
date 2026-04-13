@@ -29,6 +29,8 @@ void udp_send_data_HAL(const char* msg);
 /// @param count number of elements in data array
 void udp_send_data_uint16_HAL(const uint16_t* data, size_t count);
 
+void udp_send_data_float_HAL(const float* data, size_t count);
+
 #ifdef __cplusplus
 }
 #endif

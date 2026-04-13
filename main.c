@@ -18,68 +18,64 @@
 #include "mylib/BMP085.h"
 #include "mylib/HDC2080.h"
 
-// #define NUM_SAMPLES 1000
-// #define FRQ_SEL_PIN 9
+#define NUM_SAMPLES 1000
+#define FRQ_SEL_PIN 9
 
-// TUSS4470_settings sSettings;
-// uint8_t tx_buff[2];
-// uint8_t rx_buff[2];
+TUSS4470_settings sSettings;
+uint8_t tx_buff[2];
+uint8_t rx_buff[2];
 
-// uint16_t captureBuffer[NUM_SAMPLES];
+uint16_t captureBuffer[NUM_SAMPLES];
 
 int main() 
 {
     stdio_init_all(); 
-    // udp_init_HAL();
+    udp_init_HAL();
     sleep_ms(10000);
     // //TUSS4470 config////////////////////////////////////////////////////////////////////////////////////////////////////////
     
-    // tx_buff[0] = 0x00;
-    // tx_buff[1] = 0x00;
+    tx_buff[0] = 0x00;
+    tx_buff[1] = 0x00;
 
-    // sSettings.TUSS4470_SPI_Config.baud_rate = 500000;
-    // sSettings.TUSS4470_SPI_Config.cpha = 1;
-    // sSettings.TUSS4470_SPI_Config.cpol = 0;
-    // sSettings.TUSS4470_SPI_Config.csbf = 0;
-    // sSettings.TUSS4470_SPI_Config.data_bits = 8;
-    // sSettings.TUSS4470_SPI_Config.spi = spi0;
+    sSettings.TUSS4470_SPI_Config.baud_rate = 500000;
+    sSettings.TUSS4470_SPI_Config.cpha = 1;
+    sSettings.TUSS4470_SPI_Config.cpol = 0;
+    sSettings.TUSS4470_SPI_Config.csbf = 0;
+    sSettings.TUSS4470_SPI_Config.data_bits = 8;
+    sSettings.TUSS4470_SPI_Config.spi = spi0;
 
-    // sSettings.burstPin = 18;
-    // sSettings.nPulses = 16;
+    sSettings.burstPin = 18;
+    sSettings.nPulses = 16;
 
-    // sSettings.VDRV_CTRL = 0x0F;  
-    // sSettings.BPF_CONFIG_1 = 0x1D;
-    // sSettings.freqHz = 200000;
-    // sSettings.DEV_CTRL_2 = 0x00;
-    // sSettings.BURST_PULSE = 0x10;
-    // sSettings.ECHO_INT_CONFIG = 0x19;
+    sSettings.VDRV_CTRL = 0x0F;  
+    sSettings.BPF_CONFIG_1 = 0x1D;
+    sSettings.freqHz = 200000;
+    sSettings.DEV_CTRL_2 = 0x00;
+    sSettings.BURST_PULSE = 0x10;
+    sSettings.ECHO_INT_CONFIG = 0x19;
 
-    // TUSS4470_init(&sSettings, tx_buff);
-    //printf("TUSS4470 configuration completed.\n");
+    TUSS4470_init(&sSettings, tx_buff);
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     //ADC setup////
-    // adc_init();
-    // adc_gpio_init(26);
-    // adc_select_input(0);
-    // adc_fifo_setup(true, true, 1, false, false);
+    adc_init();
+    adc_gpio_init(26);
+    adc_select_input(0);
+    adc_fifo_setup(true, true, 1, false, false);
 
-    // float clkdiv = 48000000.0f / 50000.0f - 96; 
-    // adc_set_clkdiv(clkdiv);
+    float clkdiv = 48000000.0f / 50000.0f - 96; 
+    adc_set_clkdiv(clkdiv);
 
-    // //DMA setup////
-    // uint dma_channel = dma_claim_unused_channel(true);
-    // dma_channel_config dmaCfg = dma_channel_get_default_config(dma_channel);
+    //DMA setup////
+    uint dma_channel = dma_claim_unused_channel(true);
+    dma_channel_config dmaCfg = dma_channel_get_default_config(dma_channel);
 
-    // channel_config_set_transfer_data_size(&dmaCfg, DMA_SIZE_16);
-    // channel_config_set_read_increment(&dmaCfg, false);
-    // channel_config_set_write_increment(&dmaCfg, true);
+    channel_config_set_transfer_data_size(&dmaCfg, DMA_SIZE_16);
+    channel_config_set_read_increment(&dmaCfg, false);
+    channel_config_set_write_increment(&dmaCfg, true);
 
-    // channel_config_set_dreq(&dmaCfg, DREQ_ADC);
-    
-
-    // sleep_ms(1000);
+    channel_config_set_dreq(&dmaCfg, DREQ_ADC);
 
     i2c_init(i2c0, 100 * 1000);
     gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_I2C);
@@ -91,26 +87,30 @@ int main()
     bmp085_init(i2c0);
     bmp085_read_calibration(i2c0, 0x77, &bmp);
 
+    uint16_t sensor_data[3];
+
+    sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(i2c0, &bmp, true) * 10);
+    sensor_data[1] = (uint16_t)(hdc2080_read_temperature(i2c0) * 10);
+    sensor_data[2] = (uint16_t)(hdc2080_read_humidity(i2c0) * 10);
+  
 
     while(1) 
     {  
-        // cyw43_arch_poll(); 
-        // dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
-        // TUSS4470_trigger(&sSettings, tx_buff);
-        // dma_channel_start(dma_channel);
-        // adc_run(true);
-        // dma_channel_wait_for_finish_blocking(dma_channel);
-        // adc_run(false);
-        // adc_fifo_drain();
-        // udp_send_data_HAL("sp\n");  
-        // udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
-        // udp_send_data_HAL("\n");
-        // sleep_ms(100);
-
-        float p = bmp085_get_pressure_hpa(i2c0, &bmp);
-        float t = hdc2080_read_temperature(i2c0);
-        float h = hdc2080_read_humidity(i2c0);
-        printf("pressure = %.2f hPa | temperature = %.2f C | humidity = %.2f%%\n", p,t,h);
-        sleep_ms(2000);
+        cyw43_arch_poll(); 
+        udp_send_data_HAL("sd\n");
+        udp_send_data_uint16_HAL(sensor_data, 3);
+        udp_send_data_HAL("ds\n");  
+        dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
+        TUSS4470_trigger(&sSettings, tx_buff);
+        dma_channel_start(dma_channel);
+        adc_run(true);
+        dma_channel_wait_for_finish_blocking(dma_channel);
+        adc_run(false);
+        adc_fifo_drain();
+        udp_send_data_HAL("sp\n");  
+        udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
+        udp_send_data_HAL("\n");
+        
+        sleep_ms(100);
     }
 }

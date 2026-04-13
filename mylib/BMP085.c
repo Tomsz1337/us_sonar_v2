@@ -8,7 +8,7 @@ uint16_t bmp085_read_raw_temp(i2c_inst_t *i2c)
     uint8_t data[2];
 
     i2c_write_blocking(i2c, 0x77, buf, 2, false);
-    sleep_ms(5);
+    sleep_ms(20);
 
     uint8_t reg = 0xF6;
     i2c_write_blocking(i2c, 0x77, &reg, 1, true);
@@ -25,7 +25,7 @@ uint32_t bmp085_read_raw_pressure(i2c_inst_t *i2c)
     uint8_t data[3];
 
     i2c_write_blocking(i2c, 0x77, buf, 2, false);
-    sleep_ms(5);
+    sleep_ms(20);
 
     uint8_t reg = 0xF6;
     i2c_write_blocking(i2c, 0x77, &reg, 1, true);
@@ -119,15 +119,18 @@ int32_t bmp085_pressure(bmp085_calib_t *c, uint16_t UT, uint32_t UP)
     X1 = (X1 * 3038) >> 16;
     X2 = (-7357 * p) >> 16;
 
+
     return p + ((X1 + X2 + 3791) >> 4);
 }
 
-float bmp085_get_pressure_hpa(i2c_inst_t *i2c, bmp085_calib_t *c)
+float bmp085_get_pressure_hpa(i2c_inst_t *i2c, bmp085_calib_t *c, bool normalized)
 {
     uint16_t UT = bmp085_read_raw_temp(i2c);
+    sleep_ms(5);
     uint32_t UP = bmp085_read_raw_pressure(i2c);
 
     int32_t p = bmp085_pressure(c, UT, UP);
+    if(normalized){return (p / 100.0f) * powf(1.0f - (ALTITUDE / 44330.0f), -5.255f);}
     return p / 100.0f;
 }
 

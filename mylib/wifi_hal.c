@@ -25,6 +25,18 @@ void udp_send_data_uint16_HAL(const uint16_t* data, size_t count)
     pbuf_free(p);
 }
 
+void udp_send_data_float_HAL(const float* data, size_t count) 
+{
+    size_t data_len_bytes = count * sizeof(float);
+
+    struct pbuf* p = pbuf_alloc(PBUF_TRANSPORT, data_len_bytes, PBUF_RAM);
+    if (!p) return;
+
+    memcpy(p->payload, data, data_len_bytes);
+    udp_sendto(udp, p, &dest_ip, DEST_PORT);
+    pbuf_free(p);
+}
+
 int udp_init_HAL(void)
 {
     if (cyw43_arch_init()) {

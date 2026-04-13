@@ -1,5 +1,5 @@
 #include "HDC2080.h"
-
+#include <stdio.h>
 float hdc2080_read_humidity(i2c_inst_t *i2c)
 {
     uint8_t data[2];
@@ -20,7 +20,6 @@ float hdc2080_read_temperature(i2c_inst_t *i2c)
 {
     uint8_t data[2];
     uint8_t buf[2] = {0x0F, 0x01}; 
-
     i2c_write_blocking(i2c, 0x40, buf, 2, false);
     sleep_ms(20);
 
