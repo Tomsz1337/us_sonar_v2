@@ -26,10 +26,12 @@ state_t device_state = INIT;
 
 void read_sensors(bmp085_calib_t *bmp, uint16_t *sensor_data);
 
+volatile command_t cmd = CMD_NONE;
+
 int main() 
 {
     stdio_init_all(); 
-    udp_init_HAL();
+    udp_init_HAL(&cmd);
     sleep_ms(100);
     // //TUSS4470 config////////////////////////////////////////////////////////////////////////////////////////////////////////
     
@@ -87,19 +89,42 @@ int main()
     bmp085_read_calibration(i2c0, 0x77, &bmp);
     uint16_t sensor_data[3];
 
-    device_state = SENSOR;
+    device_state = IDLE;
 
     while(1) 
     {  
         cyw43_arch_poll(); 
         switch(device_state)
         {
+            case IDLE:
+                if(cmd == CMD_RDY)
+                {
+                    device_state = SENSOR;
+                    cmd = CMD_NONE;
+                }
+                else{device_state = IDLE;}
+                printf("idle\n");
+                break;
             case SENSOR:
+                printf("sensor\n");
                 read_sensors(&bmp, sensor_data);
                 udp_send_data_HAL("sd\n");
                 udp_send_data_uint16_HAL(sensor_data, 3);
                 udp_send_data_HAL("ds\n"); 
             case US:
+                if(cmd == CMD_SENSOR)
+                {
+                    cmd = CMD_NONE;
+                    device_state = SENSOR;
+                    break;
+                }
+                if(cmd == CMD_STOP)
+                {
+                    cmd = CMD_NONE;
+                    device_state = IDLE;
+                    break;
+                }
+                printf("us\n");
                 dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
                 TUSS4470_trigger(&sSettings, tx_buff);
                 dma_channel_start(dma_channel);
@@ -109,12 +134,12 @@ int main()
                 adc_fifo_drain();
                 udp_send_data_HAL("sp\n");  
                 udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
-                udp_send_data_HAL("\n");
+                udp_send_data_HAL("ps\n");
+                device_state = US;
                 break;
             default:
                 break;
-        }
-        cyw43_arch_poll();  
+        } 
     }
 }
 

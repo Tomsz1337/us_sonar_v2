@@ -148,7 +148,7 @@ def update():
                 if start == -1:
                     break
 
-                end = buffer.find(b"\n", start + 3)
+                end = buffer.find(b"ps\n", start + 3)
                 if end == -1:
                     break
 

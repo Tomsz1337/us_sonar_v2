@@ -37,7 +37,32 @@ void udp_send_data_float_HAL(const float* data, size_t count)
     pbuf_free(p);
 }
 
-int udp_init_HAL(void)
+void udp_rx_callback(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_addr_t *addr, u16_t port)
+{
+    if (!p) return;
+    volatile command_t *cmd_ptr = (volatile command_t*)arg;
+    char *data = (char*)p->payload;
+
+    if(p->len >= 3)
+    {
+        if(memcmp(data, "rdy", 3) == 0) 
+        {
+            *cmd_ptr = CMD_RDY;
+        }
+        else if(memcmp(data, "sen", 3) == 0) 
+        {
+            *cmd_ptr = CMD_SENSOR;
+        }
+        else if(memcmp(data, "stp", 3) == 0) 
+        {
+            *cmd_ptr = CMD_STOP;
+        }
+    }
+    udp_send_data_HAL("ACK\n");
+    pbuf_free(p);
+}
+
+int udp_init_HAL(volatile command_t *cmd_ptr)
 {
     if (cyw43_arch_init()) {
         printf("Wi-Fi init failed\n");
@@ -49,10 +74,18 @@ int udp_init_HAL(void)
     IP4_ADDR(&dest_ip, DEST_IP_1, DEST_IP_2, DEST_IP_3, DEST_IP_4);
 
     udp = udp_new();
-    if(!udp)
+    if (!udp)
     {
         printf("Failed to create UDP PCB\n");
         return -1;
     }
+
+    if (udp_bind(udp, IP_ADDR_ANY, 5005) != ERR_OK)
+    {
+        printf("UDP bind failed\n");
+        return -1;
+    }
+    udp_recv(udp, udp_rx_callback, (void*)cmd_ptr);
+
     return 0;
 }

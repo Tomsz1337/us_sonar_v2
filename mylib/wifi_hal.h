@@ -16,9 +16,16 @@ extern "C" {
 #define DEST_IP_4   2
 #define DEST_PORT   5005
 
+typedef enum {
+    CMD_NONE = 0,
+    CMD_RDY,
+    CMD_SENSOR,
+    CMD_STOP
+} command_t;
+
 /// Initialise WIFI AP and create UDP PCB
 /// \return Returns 0 for succes and error code otherwise
-int udp_init_HAL(void);
+int udp_init_HAL(volatile command_t *cmd_ptr);
 
 /// Sends data to IP adress set by udp_init() and DEST_PORT
 /// @param msg pointer to const char array with data to send
