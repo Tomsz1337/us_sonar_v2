@@ -4,22 +4,16 @@
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 
-#include "lwip/udp.h"
-#include "lwip/ip_addr.h"
-
 #include "mylib/TUSS4470.h"
 #include "mylib/spi_hal.h"
 #include "hardware/adc.h"
 #include "mylib/wifi_hal.h"
 #include "hardware/dma.h"
-
 #include "hardware/i2c.h"
-
 #include "mylib/BMP085.h"
 #include "mylib/HDC2080.h"
 
 #define NUM_SAMPLES 1000
-#define FRQ_SEL_PIN 9
 
 TUSS4470_settings sSettings;
 uint8_t tx_buff[2];
@@ -27,11 +21,16 @@ uint8_t rx_buff[2];
 
 uint16_t captureBuffer[NUM_SAMPLES];
 
+typedef enum {INIT, IDLE, SENSOR, US} state_t;
+state_t device_state = INIT;
+
+void read_sensors(bmp085_calib_t *bmp, uint16_t *sensor_data);
+
 int main() 
 {
     stdio_init_all(); 
     udp_init_HAL();
-    sleep_ms(10000);
+    sleep_ms(100);
     // //TUSS4470 config////////////////////////////////////////////////////////////////////////////////////////////////////////
     
     tx_buff[0] = 0x00;
@@ -86,31 +85,42 @@ int main()
     bmp085_calib_t bmp;
     bmp085_init(i2c0);
     bmp085_read_calibration(i2c0, 0x77, &bmp);
-
     uint16_t sensor_data[3];
 
-    sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(i2c0, &bmp, true) * 10);
-    sensor_data[1] = (uint16_t)(hdc2080_read_temperature(i2c0) * 10);
-    sensor_data[2] = (uint16_t)(hdc2080_read_humidity(i2c0) * 10);
-  
+    device_state = SENSOR;
 
     while(1) 
     {  
         cyw43_arch_poll(); 
-        udp_send_data_HAL("sd\n");
-        udp_send_data_uint16_HAL(sensor_data, 3);
-        udp_send_data_HAL("ds\n");  
-        dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
-        TUSS4470_trigger(&sSettings, tx_buff);
-        dma_channel_start(dma_channel);
-        adc_run(true);
-        dma_channel_wait_for_finish_blocking(dma_channel);
-        adc_run(false);
-        adc_fifo_drain();
-        udp_send_data_HAL("sp\n");  
-        udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
-        udp_send_data_HAL("\n");
-        
-        sleep_ms(100);
+        switch(device_state)
+        {
+            case SENSOR:
+                read_sensors(&bmp, sensor_data);
+                udp_send_data_HAL("sd\n");
+                udp_send_data_uint16_HAL(sensor_data, 3);
+                udp_send_data_HAL("ds\n"); 
+            case US:
+                dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
+                TUSS4470_trigger(&sSettings, tx_buff);
+                dma_channel_start(dma_channel);
+                adc_run(true);
+                dma_channel_wait_for_finish_blocking(dma_channel);
+                adc_run(false);
+                adc_fifo_drain();
+                udp_send_data_HAL("sp\n");  
+                udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
+                udp_send_data_HAL("\n");
+                break;
+            default:
+                break;
+        }
+        cyw43_arch_poll();  
     }
+}
+
+void read_sensors(bmp085_calib_t *bmp, uint16_t *sensor_data)
+{
+    sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(i2c0, bmp, true) * 10);
+    sensor_data[1] = (uint16_t)(hdc2080_read_temperature(i2c0) * 10);
+    sensor_data[2] = (uint16_t)(hdc2080_read_humidity(i2c0) * 10);
 }
