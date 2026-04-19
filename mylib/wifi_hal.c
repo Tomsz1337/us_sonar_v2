@@ -9,7 +9,7 @@ void udp_send_data_HAL(const char* msg)
     if (!p) return;
     memcpy(p->payload, msg, strlen(msg));
 
-    udp_sendto(udp, p, &dest_ip, DEST_PORT);
+    udp_sendto(udp, p, &dest_ip, TX_PORT);
     pbuf_free(p);
 }
 
@@ -21,7 +21,7 @@ void udp_send_data_uint16_HAL(const uint16_t* data, size_t count)
     if (!p) return;
 
     memcpy(p->payload, data, data_len_bytes);
-    udp_sendto(udp, p, &dest_ip, DEST_PORT);
+    udp_sendto(udp, p, &dest_ip, TX_PORT);
     pbuf_free(p);
 }
 
@@ -33,7 +33,7 @@ void udp_send_data_float_HAL(const float* data, size_t count)
     if (!p) return;
 
     memcpy(p->payload, data, data_len_bytes);
-    udp_sendto(udp, p, &dest_ip, DEST_PORT);
+    udp_sendto(udp, p, &dest_ip, TX_PORT);
     pbuf_free(p);
 }
 
@@ -80,7 +80,7 @@ int udp_init_HAL(volatile command_t *cmd_ptr)
         return -1;
     }
 
-    if (udp_bind(udp, IP_ADDR_ANY, 5005) != ERR_OK)
+    if (udp_bind(udp, IP_ADDR_ANY, RX_PORT) != ERR_OK)
     {
         printf("UDP bind failed\n");
         return -1;

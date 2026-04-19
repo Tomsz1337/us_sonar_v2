@@ -3,8 +3,8 @@ import threading
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QPushButton, QTextEdit
 
 PICO_IP = "192.168.4.1"
-PORT_TX = 5005      # do Pico
-PORT_RX = 5006      # ACK z Pico
+PORT_TX = 5006      # do Pico
+PORT_RX = 5005      # ACK z Pico
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 sock.bind(("0.0.0.0", PORT_RX))
@@ -47,7 +47,7 @@ win.show()
 def rx_loop():
     while True:
         try:
-            data, addr = sock.recvfrom(1024)
+            data, addr = sock.recvfrom(2048)
             msg = data.decode(errors="ignore")
             log_msg(f"RX: {msg}")
         except socket.timeout:

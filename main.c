@@ -103,10 +103,10 @@ int main()
                     cmd = CMD_NONE;
                 }
                 else{device_state = IDLE;}
-                printf("idle\n");
+                //printf(device_state);
                 break;
             case SENSOR:
-                printf("sensor\n");
+                //printf("sensor\n");
                 read_sensors(&bmp, sensor_data);
                 udp_send_data_HAL("sd\n");
                 udp_send_data_uint16_HAL(sensor_data, 3);
@@ -124,7 +124,7 @@ int main()
                     device_state = IDLE;
                     break;
                 }
-                printf("us\n");
+                //printf(device_state);
                 dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
                 TUSS4470_trigger(&sSettings, tx_buff);
                 dma_channel_start(dma_channel);

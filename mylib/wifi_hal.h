@@ -14,7 +14,8 @@ extern "C" {
 #define DEST_IP_2   168
 #define DEST_IP_3   4
 #define DEST_IP_4   2
-#define DEST_PORT   5005
+#define TX_PORT     5005
+#define RX_PORT     5006   
 
 typedef enum {
     CMD_NONE = 0,
