@@ -3,9 +3,10 @@ add_library(mylib STATIC
     ${CMAKE_CURRENT_LIST_DIR}/BMP085.c
     ${CMAKE_CURRENT_LIST_DIR}/HDC2080.c
     ${CMAKE_CURRENT_LIST_DIR}/spi_hal.c
-    ${CMAKE_CURRENT_LIST_DIR}/wifi_hal.c
     ${CMAKE_CURRENT_LIST_DIR}/pulse_gen.c
     ${CMAKE_CURRENT_LIST_DIR}/pulse_gen.pio
+    ${CMAKE_CURRENT_LIST_DIR}/comm.c
+    ${CMAKE_CURRENT_LIST_DIR}/transport_udp.c
 )
 target_compile_definitions(us_sonar_v2 PRIVATE PICO_CYW43_ARCH_POLL)
 pico_generate_pio_header(mylib ${CMAKE_CURRENT_LIST_DIR}/pulse_gen.pio)

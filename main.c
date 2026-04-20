@@ -7,7 +7,6 @@
 #include "mylib/TUSS4470.h"
 #include "mylib/spi_hal.h"
 #include "hardware/adc.h"
-#include "mylib/wifi_hal.h"
 #include "hardware/dma.h"
 #include "hardware/i2c.h"
 #include "mylib/BMP085.h"
@@ -26,12 +25,11 @@ state_t device_state = INIT;
 
 void read_sensors(bmp085_calib_t *bmp, uint16_t *sensor_data);
 
-volatile command_t cmd = CMD_NONE;
 
 int main() 
 {
     stdio_init_all(); 
-    udp_init_HAL(&cmd);
+    udp_init_HAL();
     sleep_ms(100);
     // //TUSS4470 config////////////////////////////////////////////////////////////////////////////////////////////////////////
     
@@ -103,7 +101,7 @@ int main()
                     cmd = CMD_NONE;
                 }
                 else{device_state = IDLE;}
-                //printf(device_state);
+                //printf("idle\n");
                 break;
             case SENSOR:
                 //printf("sensor\n");
@@ -124,22 +122,31 @@ int main()
                     device_state = IDLE;
                     break;
                 }
-                //printf(device_state);
+                //printf("us\n");
                 dma_channel_configure(dma_channel, &dmaCfg, captureBuffer, &adc_hw->fifo, NUM_SAMPLES, false);
                 TUSS4470_trigger(&sSettings, tx_buff);
                 dma_channel_start(dma_channel);
                 adc_run(true);
-                dma_channel_wait_for_finish_blocking(dma_channel);
+                while (dma_channel_is_busy(dma_channel))
+                {
+                    cyw43_arch_poll();
+                }
                 adc_run(false);
                 adc_fifo_drain();
                 udp_send_data_HAL("sp\n");  
-                udp_send_data_uint16_HAL(captureBuffer, NUM_SAMPLES); 
+                for (int i = 0; i < NUM_SAMPLES; i += 200)
+                {
+                    udp_send_data_uint16_HAL(&captureBuffer[i], 200);
+                    cyw43_arch_poll();
+                    sleep_us(500);
+                } 
                 udp_send_data_HAL("ps\n");
                 device_state = US;
                 break;
             default:
                 break;
         } 
+        sleep_us(500);
     }
 }
 

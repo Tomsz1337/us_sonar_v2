@@ -53,11 +53,11 @@ target_include_directories(us_sonar_v2 PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
 )
 
-add_subdirectory(mylib)
+add_subdirectory(lib)
 
 # Add any user requested libraries
 target_link_libraries(us_sonar_v2 
-        mylib
+        lib
         hardware_i2c
         )
 

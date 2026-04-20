@@ -81,7 +81,7 @@ bool bmp085_init(i2c_inst_t *i2c)
     i2c_write_blocking(i2c, 0x77, &id_reg, 1, true);
     i2c_read_blocking(i2c, 0x77, &id, 1, false);
 
-    return (id == 0x55); // BMP085/BMP180 ID
+    return (id == 0x55);
 }
 
 int32_t bmp085_calc_B5(bmp085_calib_t *c, uint16_t UT)

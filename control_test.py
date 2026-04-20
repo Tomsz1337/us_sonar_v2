@@ -1,14 +1,13 @@
 import socket
-import threading
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QPushButton, QTextEdit
+from PyQt5.QtCore import QTimer
 
 PICO_IP = "192.168.4.1"
-PORT_TX = 5006      # do Pico
-PORT_RX = 5005      # ACK z Pico
+PORT = 5005
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.bind(("0.0.0.0", PORT_RX))
-sock.settimeout(1)
+sock.bind(("0.0.0.0", PORT))
+sock.setblocking(False)
 
 # ---------- GUI ----------
 app = QApplication([])
@@ -19,12 +18,9 @@ layout = QVBoxLayout()
 log = QTextEdit()
 log.setReadOnly(True)
 
-def log_msg(msg):
-    log.append(msg)
-
 def send(cmd):
-    sock.sendto(cmd.encode(), (PICO_IP, PORT_TX))
-    log_msg(f"TX: {cmd}")
+    sock.sendto(cmd.encode(), (PICO_IP, PORT))
+    log.append(f"TX: {cmd}")
 
 btn_rdy = QPushButton("RDY")
 btn_rdy.clicked.connect(lambda: send("rdy"))
@@ -43,16 +39,18 @@ layout.addWidget(log)
 win.setLayout(layout)
 win.show()
 
-# ---------- RX thread ----------
-def rx_loop():
-    while True:
-        try:
-            data, addr = sock.recvfrom(2048)
+# ---------- RX polling (bez threadów!) ----------
+def poll_udp():
+    try:
+        while True:
+            data, _ = sock.recvfrom(2048)
             msg = data.decode(errors="ignore")
-            log_msg(f"RX: {msg}")
-        except socket.timeout:
-            pass
+            log.append(f"RX: {msg}")
+    except BlockingIOError:
+        pass
 
-threading.Thread(target=rx_loop, daemon=True).start()
+timer = QTimer()
+timer.timeout.connect(poll_udp)
+timer.start(50)  # co 50 ms
 
 app.exec_()

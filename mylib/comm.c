@@ -1,0 +1,67 @@
+#include "comm.h"
+#include "transport.h"
+#include <string.h>
+
+static volatile cmd_id_t current_cmd = CMD_NONE;
+static uint16_t seq_tx = 0;
+
+void comm_init(void)
+{
+    transport_set_rx_callback(comm_rx);
+}
+
+void comm_rx(uint8_t *data, uint16_t len)
+{
+    if (len < PROTO_HEADER_SIZE) return;
+    proto_header_t *hdr = (proto_header_t*)data;
+    if (hdr->len + PROTO_HEADER_SIZE > len) return;
+    switch (hdr->type)
+    {
+        case PKT_CMD:
+            current_cmd = (cmd_id_t)hdr->id;
+            comm_send_ack(hdr->id);
+            break;
+        default:
+            break;
+    }
+}
+
+void comm_send_ack(uint8_t cmd_id)
+{
+    uint8_t buffer[32];
+    proto_header_t *hdr = (proto_header_t*)buffer;
+
+    proto_build_header(hdr, PKT_ACK, cmd_id, seq_tx++, 0);
+    transport_send(buffer, PROTO_HEADER_SIZE);
+}
+
+void comm_send_sensor(uint16_t *data, uint16_t count)
+{
+    uint8_t buffer[64];
+    uint16_t payload_len = count * sizeof(uint16_t);
+    proto_header_t *hdr = (proto_header_t*)buffer;
+
+    memcpy(buffer + PROTO_HEADER_SIZE, data, payload_len);
+    proto_build_header(hdr, PKT_SENSOR, 0, seq_tx++, payload_len);
+
+    transport_send(buffer, PROTO_HEADER_SIZE + payload_len);
+}
+
+void comm_send_sonar(uint16_t *data, uint16_t count)
+{
+    uint8_t buffer[2048];
+    uint16_t payload_len = count * sizeof(uint16_t);
+    proto_header_t *hdr = (proto_header_t*)buffer;
+
+    memcpy(buffer + PROTO_HEADER_SIZE, data, payload_len);
+    proto_build_header(hdr, PKT_SONAR, 0, seq_tx++, payload_len);
+    transport_send(buffer, PROTO_HEADER_SIZE + payload_len);
+}
+cmd_id_t comm_get_cmd(void)
+{
+    return current_cmd;
+}
+void comm_clear_cmd(void)
+{
+    current_cmd = CMD_NONE;
+}
