@@ -32,7 +32,7 @@ void transport_init()
 {
     if (cyw43_arch_init()) {
         printf("Wi-Fi init failed\n");
-        return -1;
+        return;
     }
     cyw43_arch_enable_ap_mode(AP_SSID, WIFI_PASSWORD, CYW43_AUTH_WPA2_AES_PSK);
 
@@ -49,6 +49,7 @@ void transport_init()
         return;
     }
     udp_recv(pcb, udp_rx, NULL);
+    return;
 }
 
 void transport_set_rx_callback(transport_rx_cb_t cb)

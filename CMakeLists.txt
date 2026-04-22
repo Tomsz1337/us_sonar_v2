@@ -34,7 +34,7 @@ project(us_sonar_v2 C CXX ASM)
 pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
-
+add_subdirectory(lib)
 add_executable(us_sonar_v2 main.c )
 
 pico_set_program_name(us_sonar_v2 "us_sonar_v2")
@@ -53,13 +53,11 @@ target_include_directories(us_sonar_v2 PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
 )
 
-add_subdirectory(lib)
-
 # Add any user requested libraries
 target_link_libraries(us_sonar_v2 
-        lib
-        hardware_i2c
-        )
+    hal
+    drivers
+    comm)
 
 pico_add_extra_outputs(us_sonar_v2)
 
