@@ -7,6 +7,7 @@ static uint16_t seq_tx = 0;
 
 void comm_init(void)
 {
+    transport_init();
     transport_set_rx_callback(comm_rx);
 }
 
