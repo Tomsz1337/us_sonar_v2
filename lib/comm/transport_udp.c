@@ -67,6 +67,6 @@ void transport_send(uint8_t *data, uint16_t len)
     memcpy(p->payload, data, len);
 
     udp_sendto(pcb, p, &remote_ip, remote_port);
-
+    //printf("UDP SEND: %d bytes\r\n", len);
     pbuf_free(p);
 }

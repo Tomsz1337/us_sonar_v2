@@ -1,14 +1,15 @@
 #include "i2c_hal.h"
 
-void i2c_init_HAL(const I2C_config *cfg)
+uint i2c_init_HAL(const I2C_config *cfg)
 {
-    i2c_init(cfg->i2c, cfg->baudrate);
+    uint b = i2c_init(cfg->i2c, cfg->baudrate);
 
     gpio_set_function(cfg->sda_pin, GPIO_FUNC_I2C);
     gpio_set_function(cfg->scl_pin, GPIO_FUNC_I2C);
 
     gpio_pull_up(cfg->sda_pin);
     gpio_pull_up(cfg->scl_pin);
+    return b;
 }
 
 int i2c_read_HAL(const I2C_config *cfg, uint8_t addr, uint8_t *dst, size_t len, bool nostop)

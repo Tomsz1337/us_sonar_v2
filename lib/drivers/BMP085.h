@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define ALTITUDE 180
+#define ALTITUDE 300
 typedef struct {
     int16_t AC1;
     int16_t AC2;

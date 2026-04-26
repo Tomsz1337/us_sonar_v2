@@ -23,21 +23,21 @@ static state_t device_state = IDLE;
 static uint16_t captureBuffer[NUM_SAMPLES];
 static uint16_t sensor_data[3];
 
-static volatile cmd_id_t cmd = CMD_NONE;
+bool sonar_stream_enabled = false;
+volatile cmd_id_t cmd = CMD_NONE;
 
 int main() 
 {
     stdio_init_all(); 
-    
-    wifi_init_ap();
+
     comm_init();
 
      // ===== HAL CONFIG =====
     I2C_config i2c_cfg = {
         .i2c = i2c0,
         .baudrate = 100000,
-        .sda_pin = 4,
-        .scl_pin = 5
+        .sda_pin = 0,
+        .scl_pin = 1
     };
     i2c_init_HAL(&i2c_cfg);
 
@@ -75,49 +75,59 @@ int main()
 
     TUSS4470_init(&sSettings, tx_buff);
     
-    while(1) 
-    {  
-        cyw43_arch_poll(); 
-
-        switch(device_state)
+    while(1)
+    {
+        cyw43_arch_poll();
+    
+        if(cmd != CMD_NONE)
         {
-            case IDLE:
-                if(cmd == CMD_RDY)
+            //printf("[MAIN CMD] id=%d\r\n", cmd);
+
+            switch(cmd)
+            {
+                case CMD_RDY:
+                    comm_send_ack(CMD_RDY);
+                    break;
+
+                case CMD_SENSOR:
                 {
-                    device_state = SENSOR;
-                    cmd = CMD_NONE;
-                }
-                break;
-            case SENSOR:
-                sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(&i2c_cfg, &bmp, true) * 10);
-                sensor_data[1] = (uint16_t)(hdc2080_read_temperature(&i2c_cfg) * 10);
-                sensor_data[2] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
-                comm_send_sensor(sensor_data, 3);
-                device_state = US;
-                break; 
-            case US:
-                if(cmd == CMD_SENSOR)
-                {
-                    cmd = CMD_NONE;
-                    device_state = SENSOR;
+                    comm_send_ack(CMD_SENSOR);
+                    sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(&i2c_cfg, &bmp, true) * 10);
+                    sensor_data[1] = (uint16_t)(hdc2080_read_temperature(&i2c_cfg) * 10);
+                    sensor_data[2] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
+                    //printf("%d, %d, %d \n", sensor_data[0],sensor_data[1],sensor_data[2]);
+                    comm_send_sensor(sensor_data, 3);
                     break;
                 }
-                if(cmd == CMD_STOP)
-                {
-                    cmd = CMD_NONE;
-                    device_state = IDLE;
+
+                case CMD_US:
+                    comm_send_ack(CMD_US);
+                    sonar_stream_enabled = true;
                     break;
-                }
-                
-                adc_dma_start(captureBuffer, NUM_SAMPLES);
-                TUSS4470_trigger(&sSettings, tx_buff);
-                adc_dma_wait();
-                comm_send_sonar(captureBuffer, NUM_SAMPLES);
-                break;
-            default:
-                break;
-        } 
-        sleep_us(500);
+
+                case CMD_STOP:
+                    comm_send_ack(CMD_STOP);
+                    sonar_stream_enabled = false;
+                    break;
+            }
+
+            cmd = CMD_NONE;
+        }
+
+        if (sonar_stream_enabled)
+        {
+            adc_dma_start(captureBuffer, NUM_SAMPLES);
+            TUSS4470_trigger(&sSettings, tx_buff);
+            adc_dma_wait();
+
+            comm_send_sonar(captureBuffer, NUM_SAMPLES);
+
+            sleep_ms(20);
+        }
+        else
+        {
+            sleep_ms(5);
+        }
     }
 }
 

@@ -5,14 +5,39 @@ import csv
 import os
 import pyqtgraph as pg
 import pyqtgraph.exporters
-from pyqtgraph.Qt import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from scipy.signal import medfilt
 
+# =========================
+# PROTOCOL CONSTANTS
+# =========================
+HEADER_FMT = "<BBHH"
+HEADER_SIZE = struct.calcsize(HEADER_FMT)
+
+CMD_RDY    = 1
+CMD_SENSOR = 2
+CMD_US     = 3
+CMD_STOP   = 4
+
+PKT_CMD    = 1
+PKT_ACK    = 2
+PKT_SENSOR = 3
+PKT_SONAR  = 4
+
+PKT_NAMES = {
+    PKT_CMD: "CMD",
+    PKT_ACK: "ACK",
+    PKT_SENSOR: "SENSOR",
+    PKT_SONAR: "SONAR"
+}
+
+SEQ = 0
 
 # =========================
 # CONFIG PARAMS
 # =========================
-UDP_IP = "0.0.0.0"
+TX_IP = "192.168.4.1"
+RX_IP = "0.0.0.0"
 UDP_PORT = 5005
 
 NUM_SAMPLES = 1000      
@@ -28,86 +53,44 @@ COLOR_LEVEL_MAX = 2000
 # DATA INIT
 # =========================
 data = np.zeros((NUM_SAMPLES, MAX_COLS), dtype=np.uint16)
-buffer = b""
-recording = False
 
 # =========================
-# FUNCTION: CSV NAME CHECK
+# HELPER FUNCTIONS
 # =========================
+def parse_packet(data_bytes: bytes):
+    if len(data_bytes) < HEADER_SIZE:
+        return None
+    ptype, pid, seq, length = struct.unpack_from(HEADER_FMT, data_bytes, 0)
+    payload = data_bytes[HEADER_SIZE:HEADER_SIZE+length]
+    return ptype, pid, payload
+
+def send_cmd(cmd_id):
+    global SEQ
+    pkt = struct.pack(HEADER_FMT, PKT_CMD, cmd_id, SEQ, 0)
+    print(f"[TX] Sending CMD: {cmd_id} | SEQ: {SEQ}")
+    SEQ = (SEQ + 1) & 0xFFFF
+    sock.sendto(pkt, (TX_IP, UDP_PORT))
+
 def csv_filename():
-    
     base_name = "recorded_data"
-    ext = ".csv"
     i = 1
     while True:
-        filename = f"{base_name}_{i:03d}{ext}"
+        filename = f"{base_name}_{i:03d}.csv"
         if not os.path.exists(filename):
             return filename
         i += 1
 
-# =========================
-# FUNCTION: SAVE IMG TO PNG
-# =========================
-
-def save_image():
-    
-    base_name = "img"
-    ext = ".png"
-    i = 1
-    while True:
-        filename = f"{base_name}_{i:03d}{ext}"
-        if not os.path.exists(filename):
-            break
-        i += 1
-    exporter = pg.exporters.ImageExporter(plot)
-    exporter.parameters()['width'] = 1000
-    exporter.export(filename)
-    print(f"Saved plot as {filename}")
-
-# =========================
-# FUNCTION: Update Marker
-# =========================
-
-def update_marker_label():
-    
-    y_idx = marker.value()
-    y_meters = y_idx * SAMPLE_RESOLUTION
-    label.setText(f"Y = {y_meters:.2f} m")
-    label.setPos(MAX_COLS, y_idx)
-
-# =========================
-# FUNCTION: Apply TVG
-# =========================
-
-def apply_tvg(data, gain_factor=1.0):
+def apply_tvg(frame_data, gain_factor=1.0):
     log_scale = 5
-    depth = np.arange(data.shape[0])
+    depth = np.arange(len(frame_data))
     gain_vector = 0.5 + (np.log10(1 + depth / log_scale) / np.log10(len(depth)/ log_scale)) * (gain_factor - 1.0)
-    return data * gain_vector[:, np.newaxis]
+    return frame_data * gain_vector
 
 # =========================
-# FUNCTION: Cutoff Filter
+# UPDATE LOOP
 # =========================
-def cutoff_flt(data, cutoff_threshold):
-    arr = np.array(data)
-    arr[arr < cutoff_threshold] = 0
-    return arr
-
-# =========================
-# FUNCTION: Median Filter
-# =========================
-def median_flt(data, size = 3):
-    if(size % 2 == 0): 
-        size = size + 1
-    filtered = medfilt(data, kernel_size=size)
-    return filtered
-
-# =========================
-# FUNCTION: UPDATE APP
-# =========================
-
 def update():
-    global buffer, recording, data
+    global data
 
     visible_samples = slider_y.value()
     colorLO = slider_rangeL.value()
@@ -116,281 +99,176 @@ def update():
 
     try:
         while True:
-            data_in, address = sock.recvfrom(2048)
+            raw_data, addr = sock.recvfrom(4096)
+            pkt = parse_packet(raw_data)
+            if not pkt: continue
 
-            # always append raw data
-            buffer += data_in
+            ptype, pid, payload = pkt
+            
+            pname = PKT_NAMES.get(ptype, f"UNKNOWN({ptype})")
+            print(f"[RX] {pname:<7} | ID: {pid:<3} | Len: {len(payload)}")
 
-            # =========================
-            # SENSOR FRAME: sd ... ds
-            # =========================
-            while True:
-                start = buffer.find(b"sd\n")
-                end = buffer.find(b"ds\n")
+            if ptype == PKT_SENSOR:
+                if len(payload) == 6:
+                    press, temp, hum = struct.unpack("<3H", payload)
+                    sensor_press.setText(f"Pressure: {press/10:.1f} hPa")
+                    sensor_temp.setText(f"Temp: {temp/10:.1f} °C")
+                    sensor_hum.setText(f"Humidity: {hum/10:.1f} %")
 
-                if start == -1 or end == -1 or end <= start:
-                    break
-
-                frame = buffer[start + 3:end]
-                buffer = buffer[end + 3:]
-
-                if len(frame) == 6:
-                    press, temp, hum = struct.unpack("<3H", frame)
-                    print(temp / 10, hum / 10, press / 10)
-                else:
-                    print("Bad sensor frame:", len(frame))
-
-            # =========================
-            # SAMPLE FRAME: sp ... \n
-            # =========================
-            while True:
-                start = buffer.find(b"sp\n")
-                if start == -1:
-                    break
-
-                end = buffer.find(b"ps\n", start + 3)
-                if end == -1:
-                    break
-
-                frame = buffer[start + 3:end]
-                buffer = buffer[end + 1:]
-
-                num_samples = len(frame) // 2
-
-                if num_samples != NUM_SAMPLES:
-                    print(f"Warning: expected {NUM_SAMPLES}, got {num_samples}")
+            elif ptype == PKT_SONAR:
+                num_samples_in = len(payload) // 2
+                if num_samples_in != NUM_SAMPLES:
                     continue
 
-                samples = struct.unpack(f"<{num_samples}H", frame)
-
+                samples = struct.unpack(f"<{num_samples_in}H", payload)
+                frame = np.array(samples, dtype=np.float32)
+                
                 writer.writerow(samples)
-                csvfile.flush()
 
-                print(f"Received {num_samples} samples")
-
-                frame = np.array(samples, dtype=np.uint16)
-
-                frame_tvg = apply_tvg(frame[:, np.newaxis], gain).flatten()
-
+                frame = apply_tvg(frame, gain)
                 if med_flt_but.isChecked():
-                    frame_tvg = median_flt(frame_tvg)
+                    frame = medfilt(frame, kernel_size=3)
 
                 cut_th = slider_cut.value()
-                frame_tvg[frame_tvg < cut_th] = 0
+                frame[frame < cut_th] = 0
 
                 data = np.roll(data, -1, axis=1)
-                data[:, -1] = frame_tvg
+                data[:, -1] = frame.astype(np.uint16)
 
                 img.setLevels([colorLO, colorHI])
-
-                view_data = data.T[:, :visible_samples]
+                view_data = data[:visible_samples, :]
                 img.setImage(view_data, autoLevels=False)
-
+                
+                img.setRect(QtCore.QRectF(0, 0, MAX_COLS, visible_samples))
+                
                 update_marker_label()
 
     except BlockingIOError:
         pass
 
-# =========================
-# FUNCTION: CLOSE APP
-# =========================
+def update_marker_label():
+    y_idx = marker.value()
+    y_meters = y_idx * SAMPLE_RESOLUTION
+    label.setText(f"Y = {y_meters:.2f} m")
+    label.setPos(MAX_COLS, y_idx)
+
+def save_image():
+    filename = f"img_{QtCore.QDateTime.currentDateTime().toString('hhmmss')}.png"
+    exporter = pg.exporters.ImageExporter(plot)
+    exporter.parameters()['width'] = 1000
+    exporter.export(filename)
+    print(f"Saved: {filename}")
 
 def close_event():
-    
     csvfile.close()
     sock.close()
-    print("Socket and CSV file closed.")
-
+    print("Application closed.")
 
 # =========================
-# UDP SOCKET CONFIG
+# UDP & FILE SETUP
 # =========================
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.bind((UDP_IP, UDP_PORT))
+sock.bind((RX_IP, UDP_PORT))
 sock.setblocking(False)
-print(f"Listening on UDP port {UDP_PORT}...")
 
-
-# =========================
-# CSV FILE CREATION
-# =========================
 csvfile = open(csv_filename(), "w", newline="")
 writer = csv.writer(csvfile)
 
-
 # =========================
-# QT APP INIT
+# UI SETUP 
 # =========================
 app = QtWidgets.QApplication([])
 main_win = QtWidgets.QMainWindow()
+main_win.setWindowTitle("Echosounder GUI Pro - PyQt6")
+
 central_widget = QtWidgets.QWidget()
-main_layout = QtWidgets.QVBoxLayout()
-central_widget.setLayout(main_layout)
 main_win.setCentralWidget(central_widget)
-main_win.setWindowTitle("Echosounder GUI")
+main_layout = QtWidgets.QHBoxLayout(central_widget)
 
-
-# =========================
-# GRAPH INIT
-# =========================
+# Plot Setup
 graphics_layout = pg.GraphicsLayoutWidget()
 plot = graphics_layout.addPlot()
+plot.invertY(True)
 plot.setLabel('bottom', 'Time [s]')
 plot.setLabel('left', 'Distance [m]')
-plot.invertY(True)
-xticks = [(i, str((i - MAX_COLS)*0.1)) for i in range(0, MAX_COLS + 1, 50)]
+
+xticks = [(i, str(round((i - MAX_COLS)*0.1, 1))) for i in range(0, MAX_COLS + 1, 50)]
 plot.getAxis('bottom').setTicks([xticks])
 
-# image settings
-img = pg.ImageItem()
-cmap = pg.colormap.get('viridis')
-img.setLookupTable(cmap.getLookupTable(0.0, 1.0, 256))
-img.setLevels([COLOR_LEVEL_MIN, COLOR_LEVEL_MAX])
-plot.addItem(img)
-
-# Y axis ticks settings
-yticks = [(i, f'{i * SAMPLE_RESOLUTION:.1f}') for i in range(0, NUM_SAMPLES, 35)]
+yticks = [(i, f'{i * SAMPLE_RESOLUTION:.1f}') for i in range(0, NUM_SAMPLES, 50)]
 plot.getAxis('left').setTicks([yticks])
 
+img = pg.ImageItem(axisOrder='row-major')
+cmap = pg.colormap.get('viridis')
+img.setLookupTable(cmap.getLookupTable(0.0, 1.0, 256))
+plot.addItem(img)
 
-# =========================
-# MARKER
-# =========================
 marker = pg.InfiniteLine(angle=0, movable=True, pen=pg.mkPen('r', width=1))
 label = pg.TextItem(color='r', anchor=(1, 1))
 plot.addItem(marker)
 plot.addItem(label)
 marker.sigPositionChanged.connect(update_marker_label)
 
+# Sidebar UI
+sidebar = QtWidgets.QVBoxLayout()
 
-# =========================
-# ZOOM SLIDER
-# =========================
-slider_y_layout = QtWidgets.QVBoxLayout()
-slider_y_label = QtWidgets.QLabel("Zoom\n")
-slider_y_label.setAlignment(QtCore.Qt.AlignCenter)
+def add_slider(name, min_v, max_v, init_v):
+    l = QtWidgets.QVBoxLayout()
+    lbl = QtWidgets.QLabel(name)
+    lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+    s = QtWidgets.QSlider(QtCore.Qt.Orientation.Vertical)
+    s.setMinimum(min_v)
+    s.setMaximum(max_v)
+    s.setValue(init_v)
+    s.valueChanged.connect(update)
+    l.addWidget(lbl)
+    l.addWidget(s)
+    return l, s
 
-slider_y = QtWidgets.QSlider(QtCore.Qt.Vertical)
-slider_y.setMinimum(10)
-slider_y.setMaximum(NUM_SAMPLES)
-slider_y.setValue(NUM_SAMPLES)
+lay_y, slider_y = add_slider("Zoom", 10, NUM_SAMPLES, NUM_SAMPLES)
+lay_hi, slider_rangeH = add_slider("Level HI", 100, 4000, COLOR_LEVEL_MAX)
+lay_lo, slider_rangeL = add_slider("Level LO", 0, 1000, COLOR_LEVEL_MIN)
+lay_tvg, slider_tvg = add_slider("TVG", 10, 50, 10)
+lay_cut, slider_cut = add_slider("Cutoff", 0, 1000, 0)
 
-slider_y.valueChanged.connect(update)
+sliders_h = QtWidgets.QHBoxLayout()
+for lay in [lay_y, lay_hi, lay_lo, lay_tvg, lay_cut]: sliders_h.addLayout(lay)
 
-slider_y_layout.addWidget(slider_y_label)
-slider_y_layout.addWidget(slider_y)
+sensor_press = QtWidgets.QLabel("Press: ---")
+sensor_temp  = QtWidgets.QLabel("Temp: ---")
+sensor_hum   = QtWidgets.QLabel("Hum: ---")
 
-# =========================
-# COLOR RANGE SLIDERS
-# =========================
-slider_rangeH_layout = QtWidgets.QVBoxLayout()
-slider_rangeH_label = QtWidgets.QLabel("Level\nHI")
-slider_rangeH_label.setAlignment(QtCore.Qt.AlignCenter)
+btn_save = QtWidgets.QPushButton("Save PNG")
+btn_save.clicked.connect(save_image)
 
-slider_rangeH = QtWidgets.QSlider(QtCore.Qt.Vertical)
-slider_rangeH.setMinimum(int(COLOR_LEVEL_MAX / 2))
-slider_rangeH.setMaximum(COLOR_LEVEL_MAX)
-slider_rangeH.setValue(COLOR_LEVEL_MAX)
-
-slider_rangeH.valueChanged.connect(update)
-
-slider_rangeH_layout.addWidget(slider_rangeH_label)
-slider_rangeH_layout.addWidget(slider_rangeH)
-
-
-slider_rangeL_layout = QtWidgets.QVBoxLayout()
-slider_rangeL_label = QtWidgets.QLabel("Level\nLO")
-slider_rangeL_label.setAlignment(QtCore.Qt.AlignCenter)
-
-slider_rangeL = QtWidgets.QSlider(QtCore.Qt.Vertical)
-slider_rangeL.setMinimum(COLOR_LEVEL_MIN)
-slider_rangeL.setMaximum(int(COLOR_LEVEL_MAX / 2))
-slider_rangeL.setValue(COLOR_LEVEL_MIN)
-
-slider_rangeL.valueChanged.connect(update)
-
-slider_rangeL_layout.addWidget(slider_rangeL_label)
-slider_rangeL_layout.addWidget(slider_rangeL)
-
-# =========================
-# TVG SLIDER
-# =========================
-slider_tvg_layout = QtWidgets.QVBoxLayout()
-slider_tvg_label = QtWidgets.QLabel("TVG\n")
-slider_tvg_label.setAlignment(QtCore.Qt.AlignCenter)
-
-slider_tvg = QtWidgets.QSlider(QtCore.Qt.Vertical)
-slider_tvg.setMinimum(10)
-slider_tvg.setMaximum(30)
-slider_tvg.setValue(10)
-
-slider_tvg.valueChanged.connect(update)
-
-slider_tvg_layout.addWidget(slider_tvg_label)
-slider_tvg_layout.addWidget(slider_tvg)
-
-# =========================
-# CUTOFF SLIDER
-# =========================
-slider_cut_layout = QtWidgets.QVBoxLayout()
-slider_cut_label = QtWidgets.QLabel("Cutoff\nfilter")
-slider_cut_label.setAlignment(QtCore.Qt.AlignCenter)
-
-slider_cut = QtWidgets.QSlider(QtCore.Qt.Vertical)
-slider_cut.setMinimum(0)
-slider_cut.setMaximum(600)
-slider_cut.setValue(0)
-
-slider_cut.valueChanged.connect(update)
-
-slider_cut_layout.addWidget(slider_cut_label)
-slider_cut_layout.addWidget(slider_cut)
-
-# =========================
-# MEDIAN FILTER BUTTON
-# =========================
-med_flt_but = QtWidgets.QPushButton("Median\nFilter")
+med_flt_but = QtWidgets.QPushButton("Median Filter")
 med_flt_but.setCheckable(True)
-med_flt_but.toggled.connect(update)
 
-# =========================
-# SAVE PNG BUTTON
-# =========================
-save_button = QtWidgets.QPushButton("Save PNG")
-save_button.clicked.connect(save_image)
+btn_grid = QtWidgets.QGridLayout()
+cmds = [("RDY", CMD_RDY), ("SENSOR", CMD_SENSOR), ("START", CMD_US), ("STOP", CMD_STOP)]
+for i, (name, cid) in enumerate(cmds):
+    b = QtWidgets.QPushButton(name)
+    b.clicked.connect(lambda ch, x=cid: send_cmd(x))
+    btn_grid.addWidget(b, i//2, i%2)
 
-# =========================
-# MAIN LAYOUT
-# =========================
-hlayout = QtWidgets.QHBoxLayout()
-hlayout.addWidget(graphics_layout)
-hlayout.addLayout(slider_y_layout)
-hlayout.addLayout(slider_rangeH_layout)
-hlayout.addLayout(slider_rangeL_layout)
-hlayout.addLayout(slider_tvg_layout)
-hlayout.addLayout(slider_cut_layout)
-buttons_layout = QtWidgets.QVBoxLayout()
-buttons_layout.addWidget(med_flt_but)
-buttons_layout.addWidget(save_button)
-hlayout.addLayout(buttons_layout)
-main_layout.addLayout(hlayout)
+sidebar.addLayout(sliders_h)
+sidebar.addWidget(sensor_press)
+sidebar.addWidget(sensor_temp)
+sidebar.addWidget(sensor_hum)
+sidebar.addWidget(med_flt_but)
+sidebar.addWidget(btn_save)
+sidebar.addLayout(btn_grid)
 
+main_layout.addWidget(graphics_layout, stretch=4)
+main_layout.addLayout(sidebar, stretch=1)
 
-# =========================
-# TIMER AND CLOSE EVENT
-# =========================
 timer = QtCore.QTimer()
 timer.timeout.connect(update)
-timer.start(10)
+timer.start(15)
 
 app.aboutToQuit.connect(close_event)
-
-marker.setValue(0.0)
+marker.setValue(0)
 update_marker_label()
 
-# =========================
-# APP START
-# =========================
 main_win.show()
-QtWidgets.QApplication.instance().exec_()
-
+app.exec()

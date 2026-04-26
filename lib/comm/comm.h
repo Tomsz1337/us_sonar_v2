@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include "proto.h"
-
+extern volatile cmd_id_t cmd;
 void comm_init(void);
 void comm_rx(uint8_t *data, uint16_t len);
 void comm_send_ack(uint8_t cmd_id);

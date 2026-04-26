@@ -1,5 +1,5 @@
 #include "HDC2080.h"
-
+#include <stdio.h>
 #define HDC2080_ADDR 0x40
 
 float hdc2080_read_humidity(const I2C_config *cfg)

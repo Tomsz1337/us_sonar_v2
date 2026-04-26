@@ -1,6 +1,8 @@
 #include "comm.h"
 #include "transport.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdbool.h>
 
 static volatile cmd_id_t current_cmd = CMD_NONE;
 static uint16_t seq_tx = 0;
@@ -14,16 +16,15 @@ void comm_init(void)
 void comm_rx(uint8_t *data, uint16_t len)
 {
     if (len < PROTO_HEADER_SIZE) return;
+
     proto_header_t *hdr = (proto_header_t*)data;
+
     if (hdr->len + PROTO_HEADER_SIZE > len) return;
-    switch (hdr->type)
+
+    if (hdr->type == PKT_CMD)
     {
-        case PKT_CMD:
-            current_cmd = (cmd_id_t)hdr->id;
-            comm_send_ack(hdr->id);
-            break;
-        default:
-            break;
+        //printf("[RX CMD] id=%u\r\n", hdr->id);
+        cmd = (cmd_id_t)hdr->id;
     }
 }
 
@@ -40,6 +41,11 @@ void comm_send_sensor(uint16_t *data, uint16_t count)
 {
     uint8_t buffer[64];
     uint16_t payload_len = count * sizeof(uint16_t);
+    if (payload_len > (sizeof(buffer) - PROTO_HEADER_SIZE))
+    {
+        printf("ERROR: payload too large\r\n");
+        return;
+    }
     proto_header_t *hdr = (proto_header_t*)buffer;
 
     memcpy(buffer + PROTO_HEADER_SIZE, data, payload_len);
@@ -52,6 +58,11 @@ void comm_send_sonar(uint16_t *data, uint16_t count)
 {
     uint8_t buffer[2048];
     uint16_t payload_len = count * sizeof(uint16_t);
+    if (payload_len > (sizeof(buffer) - PROTO_HEADER_SIZE))
+    {
+        printf("ERROR: payload too large\r\n");
+        return;
+    }
     proto_header_t *hdr = (proto_header_t*)buffer;
 
     memcpy(buffer + PROTO_HEADER_SIZE, data, payload_len);
