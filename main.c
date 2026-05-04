@@ -4,24 +4,22 @@
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 
-#include "wifi_hal.h"
 #include "adc_dma_hal.h"
 #include "i2c_hal.h"
 #include "spi_hal.h"
+#include "onewire_hal.h"
 
 #include "TUSS4470.h"
 #include "BMP085.h"
 #include "HDC2080.h"
+#include "DS18B20.h"
 
 #include "comm.h"
 
 #define NUM_SAMPLES 1000
 
-typedef enum {IDLE, SENSOR, US} state_t;
-
-static state_t device_state = IDLE;
 static uint16_t captureBuffer[NUM_SAMPLES];
-static uint16_t sensor_data[3];
+static uint16_t sensor_data[4];
 
 bool sonar_stream_enabled = false;
 volatile cmd_id_t cmd = CMD_NONE;
@@ -29,9 +27,8 @@ volatile cmd_id_t cmd = CMD_NONE;
 int main() 
 {
     stdio_init_all(); 
-
     comm_init();
-
+    
      // ===== HAL CONFIG =====
     I2C_config i2c_cfg = {
         .i2c = i2c0,
@@ -48,6 +45,7 @@ int main()
     };
     adc_dma_init(&adc_cfg);
 
+    //onewire_init(pio0,15);
     // ===== DRIVERS =====
     bmp085_calib_t bmp;
     bmp085_init(&i2c_cfg);
@@ -81,8 +79,6 @@ int main()
     
         if(cmd != CMD_NONE)
         {
-            //printf("[MAIN CMD] id=%d\r\n", cmd);
-
             switch(cmd)
             {
                 case CMD_RDY:
@@ -95,6 +91,7 @@ int main()
                     sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(&i2c_cfg, &bmp, true) * 10);
                     sensor_data[1] = (uint16_t)(hdc2080_read_temperature(&i2c_cfg) * 10);
                     sensor_data[2] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
+                    //sensor_data[3] = (uint16_t)(ds18b20_read_temp() * 10);
                     //printf("%d, %d, %d \n", sensor_data[0],sensor_data[1],sensor_data[2]);
                     comm_send_sensor(sensor_data, 3);
                     break;

@@ -2,6 +2,7 @@ add_library(drivers
     TUSS4470.c
     BMP085.c
     HDC2080.c
+    DS18B20.c
 )
 
 target_include_directories(hal PUBLIC ${CMAKE_CURRENT_LIST_DIR})

@@ -104,16 +104,16 @@ def update():
             if not pkt: continue
 
             ptype, pid, payload = pkt
-            
             pname = PKT_NAMES.get(ptype, f"UNKNOWN({ptype})")
             print(f"[RX] {pname:<7} | ID: {pid:<3} | Len: {len(payload)}")
 
             if ptype == PKT_SENSOR:
-                if len(payload) == 6:
-                    press, temp, hum = struct.unpack("<3H", payload)
+                if len(payload) == 8:
+                    press, temp_air, hum, temp_w = struct.unpack("<4H", payload)
                     sensor_press.setText(f"Pressure: {press/10:.1f} hPa")
-                    sensor_temp.setText(f"Temp: {temp/10:.1f} °C")
+                    sensor_temp_air.setText(f"Air Temperature: {temp_air/10:.1f} °C")
                     sensor_hum.setText(f"Humidity: {hum/10:.1f} %")
+                    sensor_temp_w.setText(f"Water Temperature: {temp_w/10:.1f} °C")
 
             elif ptype == PKT_SONAR:
                 num_samples_in = len(payload) // 2
@@ -122,9 +122,8 @@ def update():
 
                 samples = struct.unpack(f"<{num_samples_in}H", payload)
                 frame = np.array(samples, dtype=np.float32)
-                
-                writer.writerow(samples)
 
+                # Przetwarzanie
                 frame = apply_tvg(frame, gain)
                 if med_flt_but.isChecked():
                     frame = medfilt(frame, kernel_size=3)
@@ -132,13 +131,17 @@ def update():
                 cut_th = slider_cut.value()
                 frame[frame < cut_th] = 0
 
+                # Przesunięcie wodospadu (stare dane w lewo, nowe z prawej)
                 data = np.roll(data, -1, axis=1)
                 data[:, -1] = frame.astype(np.uint16)
 
+                # Wyświetlanie
                 img.setLevels([colorLO, colorHI])
+                # Wycinamy zakres pionowy (Zoom)
                 view_data = data[:visible_samples, :]
                 img.setImage(view_data, autoLevels=False)
                 
+                # Dynamicznie dopasowujemy prostokąt obrazu do osi
                 img.setRect(QtCore.QRectF(0, 0, MAX_COLS, visible_samples))
                 
                 update_marker_label()
@@ -161,6 +164,7 @@ def save_image():
 
 def close_event():
     csvfile.close()
+    send_cmd(4)
     sock.close()
     print("Application closed.")
 
@@ -175,11 +179,11 @@ csvfile = open(csv_filename(), "w", newline="")
 writer = csv.writer(csvfile)
 
 # =========================
-# UI SETUP 
+# UI SETUP (PyQt6)
 # =========================
 app = QtWidgets.QApplication([])
 main_win = QtWidgets.QMainWindow()
-main_win.setWindowTitle("Echosounder GUI Pro - PyQt6")
+main_win.setWindowTitle("Echosounder GUI")
 
 central_widget = QtWidgets.QWidget()
 main_win.setCentralWidget(central_widget)
@@ -189,20 +193,16 @@ main_layout = QtWidgets.QHBoxLayout(central_widget)
 graphics_layout = pg.GraphicsLayoutWidget()
 plot = graphics_layout.addPlot()
 plot.invertY(True)
-plot.setLabel('bottom', 'Time [s]')
-plot.setLabel('left', 'Distance [m]')
+plot.setLabel('left', 'Distance', units='m')
+plot.setLabel('bottom', 'Time (relative)')
 
-xticks = [(i, str(round((i - MAX_COLS)*0.1, 1))) for i in range(0, MAX_COLS + 1, 50)]
-plot.getAxis('bottom').setTicks([xticks])
-
-yticks = [(i, f'{i * SAMPLE_RESOLUTION:.1f}') for i in range(0, NUM_SAMPLES, 50)]
-plot.getAxis('left').setTicks([yticks])
-
+# ImageItem z poprawnym porządkiem osi (Y, X)
 img = pg.ImageItem(axisOrder='row-major')
 cmap = pg.colormap.get('viridis')
 img.setLookupTable(cmap.getLookupTable(0.0, 1.0, 256))
 plot.addItem(img)
 
+# Marker
 marker = pg.InfiniteLine(angle=0, movable=True, pen=pg.mkPen('r', width=1))
 label = pg.TextItem(color='r', anchor=(1, 1))
 plot.addItem(marker)
@@ -234,9 +234,10 @@ lay_cut, slider_cut = add_slider("Cutoff", 0, 1000, 0)
 sliders_h = QtWidgets.QHBoxLayout()
 for lay in [lay_y, lay_hi, lay_lo, lay_tvg, lay_cut]: sliders_h.addLayout(lay)
 
-sensor_press = QtWidgets.QLabel("Press: ---")
-sensor_temp  = QtWidgets.QLabel("Temp: ---")
-sensor_hum   = QtWidgets.QLabel("Hum: ---")
+sensor_press = QtWidgets.QLabel("Pressure: ---")
+sensor_temp_air  = QtWidgets.QLabel("Air Temperature: ---")
+sensor_hum   = QtWidgets.QLabel("Humidity: ---")
+sensor_temp_w  = QtWidgets.QLabel("Water Temperature: ---")
 
 btn_save = QtWidgets.QPushButton("Save PNG")
 btn_save.clicked.connect(save_image)
@@ -244,6 +245,7 @@ btn_save.clicked.connect(save_image)
 med_flt_but = QtWidgets.QPushButton("Median Filter")
 med_flt_but.setCheckable(True)
 
+# Control Buttons
 btn_grid = QtWidgets.QGridLayout()
 cmds = [("RDY", CMD_RDY), ("SENSOR", CMD_SENSOR), ("START", CMD_US), ("STOP", CMD_STOP)]
 for i, (name, cid) in enumerate(cmds):
@@ -253,8 +255,9 @@ for i, (name, cid) in enumerate(cmds):
 
 sidebar.addLayout(sliders_h)
 sidebar.addWidget(sensor_press)
-sidebar.addWidget(sensor_temp)
+sidebar.addWidget(sensor_temp_air)
 sidebar.addWidget(sensor_hum)
+sidebar.addWidget(sensor_temp_w)
 sidebar.addWidget(med_flt_but)
 sidebar.addWidget(btn_save)
 sidebar.addLayout(btn_grid)
@@ -262,13 +265,13 @@ sidebar.addLayout(btn_grid)
 main_layout.addWidget(graphics_layout, stretch=4)
 main_layout.addLayout(sidebar, stretch=1)
 
+# Timer
 timer = QtCore.QTimer()
 timer.timeout.connect(update)
 timer.start(15)
 
 app.aboutToQuit.connect(close_event)
-marker.setValue(0)
-update_marker_label()
+marker.setValue(100)
 
 main_win.show()
 app.exec()

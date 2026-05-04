@@ -4,7 +4,7 @@ void pulse_gen_program_init(PIO_settings *sPIO,uint32_t freqHz, uint pin)
 {
     sPIO->pio = pio0;
     sPIO->sm = pio_claim_unused_sm(sPIO->pio, true);
-    uint offset = pio_add_program(sPIO->pio, &pulse_gen_program);
+    int offset = pio_add_program(sPIO->pio, &pulse_gen_program);
     float div = (float)clock_get_hz(clk_sys) / freqHz / 4;
     pio_sm_config c = pulse_gen_program_get_default_config(offset);
     pio_gpio_init(sPIO->pio, pin);

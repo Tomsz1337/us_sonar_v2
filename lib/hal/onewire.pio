@@ -1,0 +1,36 @@
+.program onewire
+.side_set 1 
+
+public reset:
+    set x, 31               side 1     
+reset_loop:
+    jmp x-- reset_loop      [14]        side 1  
+    nop                     side 0 [15] 
+    nop                     side 0 [15] 
+    nop                     side 0 [15]    
+    in pins, 1              side 0      
+    push block              side 0
+    set x, 31               side 0
+relax_loop:
+    jmp x-- relax_loop      [14]        side 0
+    jmp wait_command        side 0
+
+public write_0:
+    set x, 14               side 1      
+w0_loop:
+    jmp x-- w0_loop         [2]         side 1 
+    jmp wait_command        side 0 [4]
+
+public write_1:
+    nop                     side 1 [2]  
+    jmp wait_command        side 0 [15] 
+
+public read_bit:
+    nop                     side 1 [2]  
+    nop                     side 0 [8]  
+    in pins, 1              side 0      
+    push block              side 0
+    jmp wait_command        side 0 [15] 
+
+public wait_command:
+    pull block              side 0      
