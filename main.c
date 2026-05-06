@@ -13,6 +13,7 @@
 #include "BMP085.h"
 #include "HDC2080.h"
 #include "DS18B20.h"
+#include "SEN0161.h"
 
 #include "comm.h"
 
@@ -38,18 +39,29 @@ int main()
     };
     i2c_init_HAL(&i2c_cfg);
 
-    adc_dma_config_t adc_cfg = {
+    adc_dma_config_t adc_cfg_us = {
         .adc_channel = 0,
         .gpio_pin = 26,
         .sample_rate = 50000
     };
-    adc_dma_init(&adc_cfg);
+    adc_dma_config_t adc_cfg_ph = {
+        .adc_channel = 2,
+        .gpio_pin = 28,
+        .sample_rate = 1000
+    };
+    adc_dma_init();
 
     //onewire_init(pio0,15);
     // ===== DRIVERS =====
     bmp085_calib_t bmp;
     bmp085_init(&i2c_cfg);
     bmp085_read_calibration(&i2c_cfg, 0x77, &bmp);
+
+    sen0161_cfg_t ph = {
+        .v_offset = 2.5f,
+        .m_slope = 3.5f,
+        .voltage_divider_ratio = 1.0f
+    };
 
     TUSS4470_settings sSettings;
     uint8_t tx_buff[2] = {0};
@@ -91,9 +103,9 @@ int main()
                     sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(&i2c_cfg, &bmp, true) * 10);
                     sensor_data[1] = (uint16_t)(hdc2080_read_temperature(&i2c_cfg) * 10);
                     sensor_data[2] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
-                    //sensor_data[3] = (uint16_t)(ds18b20_read_temp() * 10);
-                    //printf("%d, %d, %d \n", sensor_data[0],sensor_data[1],sensor_data[2]);
-                    comm_send_sensor(sensor_data, 3);
+                    // sensor_data[3] = (uint16_t)(ds18b20_read_temp() * 10);
+                    sensor_data[3] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
+                    comm_send_sensor(sensor_data, 4);
                     break;
                 }
 
@@ -107,7 +119,6 @@ int main()
                     sonar_stream_enabled = false;
                     break;
             }
-
             cmd = CMD_NONE;
         }
 

@@ -4,8 +4,9 @@ static PIO pio;
 static int offset;
 static int sm;
 
-void onewire_init(PIO pio_inst, uint pin)
+int onewire_init(PIO pio_inst, uint pin)
 {
+    int err = 0;
     pio = pio_inst;
     float div = (float)clock_get_hz(clk_sys) / 1000000;
     offset = pio_add_program(pio, &onewire_program);
@@ -19,6 +20,7 @@ void onewire_init(PIO pio_inst, uint pin)
     sm_config_set_in_shift(&c, true, true, 8);  
     pio_sm_init(pio, sm, offset, &c);
     pio_sm_set_enabled(pio, sm, true);
+    return err;
 }
 
 static inline void program_jmp(uint label_offset)

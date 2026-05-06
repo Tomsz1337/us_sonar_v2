@@ -3,6 +3,7 @@ add_library(drivers
     BMP085.c
     HDC2080.c
     DS18B20.c
+    SEN0161.c
 )
 
 target_include_directories(hal PUBLIC ${CMAKE_CURRENT_LIST_DIR})

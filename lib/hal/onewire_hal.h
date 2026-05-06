@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 /// Initiazlie PIO program
-void onewire_init(PIO pio, uint pin);
+int onewire_init(PIO pio, uint pin);
 bool onewire_reset();
 void onewire_write_byte(uint8_t byte);
 uint8_t onewire_read_byte();

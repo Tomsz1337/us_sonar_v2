@@ -1,19 +1,12 @@
 #include "adc_dma_hal.h"
-#include "hardware/dma.h"
 
 static uint dma_chan;
 static dma_channel_config dma_cfg;
 
-void adc_dma_init(const adc_dma_config_t *cfg)
+void adc_dma_init()
 {
     adc_init();
-    adc_gpio_init(cfg->gpio_pin);
-    adc_select_input(cfg->adc_channel);
-
     adc_fifo_setup(true, true, 1, false, false);
-
-    float clkdiv = 48000000.0f / cfg->sample_rate - 96;
-    adc_set_clkdiv(clkdiv);
 
     dma_chan = dma_claim_unused_channel(true);
     dma_cfg = dma_channel_get_default_config(dma_chan);
@@ -22,6 +15,17 @@ void adc_dma_init(const adc_dma_config_t *cfg)
     channel_config_set_read_increment(&dma_cfg, false);
     channel_config_set_write_increment(&dma_cfg, true);
     channel_config_set_dreq(&dma_cfg, DREQ_ADC);
+}
+
+void adc_dma_apply_config(const adc_dma_config_t *cfg)
+{
+    adc_run(false);
+    adc_fifo_drain();
+    adc_gpio_init(cfg->gpio_pin);
+    adc_select_input(cfg->adc_channel);
+
+    float clkdiv = (48000000.0f / cfg->sample_rate) - 1.0f;
+    adc_set_clkdiv(clkdiv);
 }
 
 void adc_dma_start(uint16_t *buffer, size_t count)
