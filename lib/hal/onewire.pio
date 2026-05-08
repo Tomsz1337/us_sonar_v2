@@ -1,36 +1,45 @@
 .program onewire
-.side_set 1 
+.side_set 1 opt pindirs
 
 public reset:
-    set x, 31               side 1     
+    set x, 29               side 1 [7]  ; 480us Low
 reset_loop:
-    jmp x-- reset_loop      [14]        side 1  
-    nop                     side 0 [15] 
-    nop                     side 0 [15] 
-    nop                     side 0 [15]    
-    in pins, 1              side 0      
-    push block              side 0
-    set x, 31               side 0
-relax_loop:
-    jmp x-- relax_loop      [14]        side 0
-    jmp wait_command        side 0
+    jmp x-- reset_loop [6]  side 1
+    nop                     side 0 [7]  ; Recovery / Wait for presence
+    nop                     side 0 [7]
+    nop                     side 0 [7]
+    in pins, 1              side 0
+    push block              side 0      
+    set x, 29               side 0      
+recovery_reset:
+    jmp x-- recovery_reset [6] side 0
+    jmp reset               side 0
 
-public write_0:
-    set x, 14               side 1      
-w0_loop:
-    jmp x-- w0_loop         [2]         side 1 
-    jmp wait_command        side 0 [4]
-
-public write_1:
-    nop                     side 1 [2]  
-    jmp wait_command        side 0 [15] 
+public write_byte:
+    pull block              side 0      
+    set y, 7                side 0      
+write_loop:
+    out x, 1                side 0      
+    jmp !x write_bit0       side 0      
+    ; Write 1
+    nop                     side 1 [0]  ; Bardzo krótki 2us impuls Low
+    jmp write_next          side 0 [7]  ; Długi High
+write_bit0:
+    ; Write 0
+    set x, 7                side 1      
+w0_l:
+    jmp x-- w0_l [5]        side 1      ; ok. 80-90us Low
+write_next:
+    nop                     side 0 [7]  ; Dodatkowe wymuszone High między bitami
+    nop                     side 0 [7]  ; ...łącznie ok. 30us przerwy
+    jmp y-- write_loop      side 0
+    jmp write_byte          side 0
 
 public read_bit:
-    nop                     side 1 [2]  
-    nop                     side 0 [8]  
-    in pins, 1              side 0      
+    nop                     side 1 [0]  ; 2us Low
+    nop                     side 0 [1]  ; 4us wait
+    in pins, 1              side 0      ; Próbkowanie
     push block              side 0
-    jmp wait_command        side 0 [15] 
-
-public wait_command:
-    pull block              side 0      
+    nop                     side 0 [7]  ; Recovery
+    nop                     side 0 [7]
+    jmp read_bit            side 0

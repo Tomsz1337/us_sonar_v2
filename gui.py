@@ -108,11 +108,12 @@ def update():
             print(f"[RX] {pname:<7} | ID: {pid:<3} | Len: {len(payload)}")
 
             if ptype == PKT_SENSOR:
-                if len(payload) == 8:
-                    press, temp_air, hum, temp_w = struct.unpack("<4H", payload)
+                if len(payload) == 10:
+                    press, temp_air, hum, pH, temp_w = struct.unpack("<5H", payload)
                     sensor_press.setText(f"Pressure: {press/10:.1f} hPa")
                     sensor_temp_air.setText(f"Air Temperature: {temp_air/10:.1f} °C")
                     sensor_hum.setText(f"Humidity: {hum/10:.1f} %")
+                    sensor_pH.setText(f"Water pH: {pH/10:.1f}")
                     sensor_temp_w.setText(f"Water Temperature: {temp_w/10:.1f} °C")
 
             elif ptype == PKT_SONAR:
@@ -237,7 +238,8 @@ for lay in [lay_y, lay_hi, lay_lo, lay_tvg, lay_cut]: sliders_h.addLayout(lay)
 sensor_press = QtWidgets.QLabel("Pressure: ---")
 sensor_temp_air  = QtWidgets.QLabel("Air Temperature: ---")
 sensor_hum   = QtWidgets.QLabel("Humidity: ---")
-sensor_temp_w  = QtWidgets.QLabel("Water Temperature: ---")
+sensor_pH  = QtWidgets.QLabel("Water pH: ---")
+sensor_temp_w =  QtWidgets.QLabel("Water Temperature: ---")
 
 btn_save = QtWidgets.QPushButton("Save PNG")
 btn_save.clicked.connect(save_image)
@@ -257,6 +259,7 @@ sidebar.addLayout(sliders_h)
 sidebar.addWidget(sensor_press)
 sidebar.addWidget(sensor_temp_air)
 sidebar.addWidget(sensor_hum)
+sidebar.addWidget(sensor_pH)
 sidebar.addWidget(sensor_temp_w)
 sidebar.addWidget(med_flt_but)
 sidebar.addWidget(btn_save)
