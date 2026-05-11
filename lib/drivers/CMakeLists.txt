@@ -4,6 +4,7 @@ add_library(drivers
     HDC2080.c
     DS18B20.c
     SEN0161.c
+    NEO6M.c
 )
 
 target_include_directories(hal PUBLIC ${CMAKE_CURRENT_LIST_DIR})

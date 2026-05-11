@@ -4,6 +4,7 @@ add_library(hal
     adc_dma_hal.c
     pulse_gen.c
     onewire_hal.c
+    uart_hal.c
 )
 
 pico_generate_pio_header(hal ${CMAKE_CURRENT_LIST_DIR}/pulse_gen.pio)
@@ -18,4 +19,5 @@ target_link_libraries(hal PUBLIC
     hardware_adc
     hardware_dma
     hardware_pio
+    hardware_uart
 )
