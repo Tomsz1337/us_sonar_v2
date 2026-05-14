@@ -137,7 +137,7 @@ void gps_driver_process(void)
                     }
                     parse_nmea_gpgga(line_buf, &current_gps_data);
                 }
-                else if((line_buf, "$GPRMC", 6) == 0)
+                else if(strncmp(line_buf, "$GPRMC", 6) == 0) 
                 {
                     parse_nmea_gprmc(line_buf, &current_gps_data);
                 }

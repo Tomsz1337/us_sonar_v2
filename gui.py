@@ -129,7 +129,6 @@ def update():
                 samples = struct.unpack(f"<{num_samples_in}H", payload)
                 frame = np.array(samples, dtype=np.float32)
 
-                # Przetwarzanie
                 frame = apply_tvg(frame, gain)
                 if med_flt_but.isChecked():
                     frame = medfilt(frame, kernel_size=3)
@@ -137,17 +136,14 @@ def update():
                 cut_th = slider_cut.value()
                 frame[frame < cut_th] = 0
 
-                # Przesunięcie wodospadu (stare dane w lewo, nowe z prawej)
                 data = np.roll(data, -1, axis=1)
                 data[:, -1] = frame.astype(np.uint16)
 
-                # Wyświetlanie
                 img.setLevels([colorLO, colorHI])
-                # Wycinamy zakres pionowy (Zoom)
+
                 view_data = data[:visible_samples, :]
                 img.setImage(view_data, autoLevels=False)
-                
-                # Dynamicznie dopasowujemy prostokąt obrazu do osi
+
                 img.setRect(QtCore.QRectF(0, 0, MAX_COLS, visible_samples))
                 
                 update_marker_label()
@@ -202,7 +198,7 @@ plot.invertY(True)
 plot.setLabel('left', 'Distance', units='m')
 plot.setLabel('bottom', 'Time (relative)')
 
-# ImageItem z poprawnym porządkiem osi (Y, X)
+# ImageItem 
 img = pg.ImageItem(axisOrder='row-major')
 cmap = pg.colormap.get('viridis')
 img.setLookupTable(cmap.getLookupTable(0.0, 1.0, 256))
