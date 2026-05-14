@@ -6,51 +6,110 @@
 
 static char line_buf[128];
 static int idx = 0;
-static char msg_buf[128];
-static int buf_pos = 0;
-static bool data_ready = false;
-static uart_inst_t *gps_uart;
 
-void gps_driver_init(uart_config_t *uart_inst) {
-    gps_uart = uart_inst->inst;
+static uart_inst_t *gps_uart;
+static gps_data_t current_gps_data = {.is_fixed = false};
+
+int gps_driver_init(uart_inst_t *uart_inst) 
+{
+    gps_uart = uart_inst;
+    memset(&current_gps_data, 0, sizeof(gps_data_t));
+    while(!current_gps_data.is_fixed)
+    {
+        gps_driver_process();
+        printf("Searching for satelites...\n");
+        sleep_ms(1000);
+    }
+    printf("GPS fixed\n");
+    return 0;
 }
 
-float nmea_to_decimal(float nmea_coord, char direction) 
+static float nmea_to_decimal(float nmea_coord, char direction) 
 {
+    if(nmea_coord == 0) return 0.0f;
     int degrees = (int)(nmea_coord / 100);
     float minutes = nmea_coord - (degrees * 100);
     float decimal = degrees + (minutes / 60.0f);
-    if (direction == 'S' || direction == 'W') decimal *= -1;
+    if (direction == 'S' || direction == 'W') decimal *= -1.0f;
     return decimal;
 }
 
-void parse_nmea_sentence(char *line) {
-    if (strncmp(line, "$GPRMC", 6) == 0) {
-        char status;
-        float raw_lat, raw_lon, raw_speed;
-        char lat_dir, lon_dir;
-        int time_raw;
+void parse_nmea_gprmc(char *line, gps_data_t *out) 
+{
+    if(strncmp(line, "$GPRMC", 6) != 0) return;
 
-        // Przykładowy sscanf dla GPRMC: $GPRMC,083559.00,A,4717.11437,N,00833.91522,E,0.004,77.52,091202,,,A*57
-        int parsed = sscanf(line, "$GPRMC,%d.00,%c,%f,%c,%f,%c,%f", 
-                            &time_raw, &status, &raw_lat, &lat_dir, &raw_lon, &lon_dir, &raw_speed);
+    int field_index = 0;
+    char *token;
+    char *rest = line;
 
-        if (parsed >= 7) {
-            last_data.has_fix = (status == 'A');
-            if (last_data.has_fix) {
-                last_data.latitude = nmea_to_decimal(raw_lat, lat_dir);
-                last_data.longitude = nmea_to_decimal(raw_lon, lon_dir);
-                last_data.speed = raw_speed * 1.852f; // Konwersja węzłów na km/h
-            }
-            last_data.hour = time_raw / 10000;
-            last_data.minute = (time_raw % 10000) / 100;
-            last_data.second = time_raw % 100;
-            data_ready = true;
+    while((token = strsep(&rest, ",")) != NULL) 
+    {
+        switch (field_index) 
+        {
+            case 1: 
+                if(strlen(token) >= 6)
+                {
+                    int time = atoi(token);
+                    out->hour = time / 10000;
+                    out->minute = (time % 10000) / 100;
+                    out->second = time % 100;
+                }
+                break;
+            case 2: 
+                out->valid = (token[0] == 'A');
+                break;
+            case 3:
+                out->latitude = atof(token);
+                break;
+            case 4: 
+                out->lat_dir = token[0];
+                break;
+            case 5: 
+                out->longitude = atof(token);
+                break;
+            case 6: 
+                out->lon_dir = token[0];
+                break;
+            case 7: 
+                out->speed_kmh = atof(token) * 1.852f; 
+                break;
         }
+        field_index++;
+    }
+    if(out->valid) 
+    {
+        out->latitude = nmea_to_decimal(out->latitude, out->lat_dir);
+        out->longitude = nmea_to_decimal(out->longitude, out->lon_dir);
     }
 }
 
-void neo6m_data_process(void) 
+void parse_nmea_gpgga(char *line, gps_data_t *out) 
+{
+    if(strncmp(line, "$GPGGA", 6) != 0) return;
+
+    int field_index = 0;
+    char *token;
+    char *rest = line;
+
+    while((token = strsep(&rest, ",")) != NULL) 
+    {
+        switch(field_index) 
+        {
+            case 6: 
+                out->is_fixed = (atoi(token) > 0);
+                break;
+            case 7: 
+                out->satellites = atoi(token);
+                break;
+            case 9: 
+                out->altitude = atof(token);
+                break;
+        }
+        field_index++;
+    }
+}
+
+void gps_driver_process(void) 
 {
     while(uart_hal_is_readable(gps_uart)) 
     {
@@ -58,16 +117,24 @@ void neo6m_data_process(void)
         
         if(c == '\n' || c == '\r') 
         {
-            line_buf[idx] = '\0';
-            if(idx > 0) 
+            if (idx > 0) 
             {
-                parse_nmea(line_buf); 
+                line_buf[idx] = '\0'; 
+                if(strncmp(line_buf, "$GPRMC", 6) == 0) 
+                {
+                    parse_nmea_gprmc(line_buf, &current_gps_data);
+                } 
+                else if(strncmp(line_buf, "$GPGGA", 6) == 0) 
+                {
+                    parse_nmea_gpgga(line_buf, &current_gps_data);
+                }
+                idx = 0; 
             }
-            idx = 0;
-        } 
-        else if(idx < sizeof(line_buf) - 1) 
-        {
-            line_buf[idx++] = c;
         }
     }
+}
+
+float gps_get_altitude()
+{
+    return current_gps_data.altitude;
 }

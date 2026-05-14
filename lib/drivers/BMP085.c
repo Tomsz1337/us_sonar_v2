@@ -129,7 +129,12 @@ float bmp085_get_pressure_hpa(const I2C_config *cfg, bmp085_calib_t *c, bool nor
     uint32_t UP = bmp085_read_raw_pressure(cfg);
 
     int32_t p = bmp085_pressure(c, UT, UP);
-    if(normalized){return (p / 100.0f) * powf(1.0f - (ALTITUDE / 44330.0f), -5.255f);}
+    if(normalized){return (p / 100.0f) * powf(1.0f - (altitude / 44330.0f), -5.255f);}
     return p / 100.0f;
+}
+
+float bmp085_get_altitude(float alt)
+{
+    altitude = alt;
 }
 
