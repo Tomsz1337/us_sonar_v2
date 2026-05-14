@@ -18,7 +18,6 @@ int gps_driver_init(uart_inst_t *uart_inst)
     {
         gps_driver_process();
         printf("Searching for satelites...\n");
-        sleep_ms(1000);
     }
     printf("GPS fixed\n");
     return 0;
@@ -113,28 +112,58 @@ void gps_driver_process(void)
 {
     while(uart_hal_is_readable(gps_uart)) 
     {
-        char c = uart_hal_getc(gps_uart);
-        
-        if(c == '\n' || c == '\r') 
+        char c = (char)uart_hal_getc(gps_uart);
+
+        if (c == '$') 
+        { 
+            idx = 0;    
+            line_buf[idx++] = c;
+        } 
+        else if(c == '\n' || c == '\r') 
         {
             if (idx > 0) 
             {
-                line_buf[idx] = '\0'; 
-                if(strncmp(line_buf, "$GPRMC", 6) == 0) 
+                line_buf[idx] = '\0';
+                
+                if(strncmp(line_buf, "$GPGGA", 6) == 0) 
                 {
-                    parse_nmea_gprmc(line_buf, &current_gps_data);
-                } 
-                else if(strncmp(line_buf, "$GPGGA", 6) == 0) 
-                {
+                    char *p = line_buf;
+                    for (int i = 0; i < 6 && p != NULL; i++) p = strchr(p + 1, ',');
+                    
+                    if(p && *(p + 1) != ',') 
+                    {
+                        int quality = *(p + 1) - '0'; 
+                        current_gps_data.is_fixed = (quality > 0);
+                    }
                     parse_nmea_gpgga(line_buf, &current_gps_data);
                 }
-                idx = 0; 
+                else if((line_buf, "$GPRMC", 6) == 0)
+                {
+                    parse_nmea_gprmc(line_buf, &current_gps_data);
+                }
+                idx = 0;
             }
+        } 
+        else if(idx < sizeof(line_buf) - 1) 
+        {
+            line_buf[idx++] = c;
+        }
+        else 
+        {
+            idx = 0;
         }
     }
 }
-
 float gps_get_altitude()
 {
     return current_gps_data.altitude;
+}
+
+float gps_get_latitude()
+{
+    return current_gps_data.latitude;
+}
+float gps_get_longitude()
+{
+    return current_gps_data.longitude;
 }

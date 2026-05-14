@@ -23,12 +23,14 @@ PKT_CMD    = 1
 PKT_ACK    = 2
 PKT_SENSOR = 3
 PKT_SONAR  = 4
+PKT_GPS    = 5
 
 PKT_NAMES = {
     PKT_CMD: "CMD",
     PKT_ACK: "ACK",
     PKT_SENSOR: "SENSOR",
-    PKT_SONAR: "SONAR"
+    PKT_SONAR: "SONAR",
+    PKT_GPS: "GPS"
 }
 
 SEQ = 0
@@ -115,7 +117,10 @@ def update():
                     sensor_hum.setText(f"Humidity: {hum/10:.1f} %")
                     sensor_pH.setText(f"Water pH: {pH/10:.1f}")
                     sensor_temp_w.setText(f"Water Temperature: {temp_w/10:.1f} °C")
-
+            elif ptype == PKT_GPS:
+                if len(payload) == 6:
+                    lat, lon, alt = struct.unpack("<3H", payload)
+                    print(lat, lon, alt)
             elif ptype == PKT_SONAR:
                 num_samples_in = len(payload) // 2
                 if num_samples_in != NUM_SAMPLES:

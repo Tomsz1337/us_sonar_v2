@@ -12,7 +12,8 @@ typedef enum {
     PKT_CMD     = 1,
     PKT_ACK     = 2,
     PKT_SENSOR  = 3,
-    PKT_SONAR   = 4
+    PKT_SONAR   = 4,
+    PKT_GPS     = 5
 } pkt_type_t;
 
 // =========================

@@ -24,6 +24,7 @@
 static uint16_t captureBuffer[NUM_SAMPLES];
 static uint16_t phBuffer[200];
 static uint16_t sensor_data[5];
+static uint16_t gps_data[3];
 
 bool sonar_stream_enabled = false;
 volatile cmd_id_t cmd = CMD_NONE;
@@ -65,6 +66,9 @@ int main()
     //onewire_init(pio1,15);
     // ===== DRIVERS =====
     gps_driver_init(uart_cfg.inst);
+    gps_data[0] = (uint16_t)(gps_get_latitude() * 10);
+    gps_data[1] = (uint16_t)(gps_get_longitude() * 10);
+    gps_data[2] = (uint16_t)(gps_get_altitude() * 10);
 
     bmp085_calib_t bmp;
     bmp085_init(&i2c_cfg);
@@ -101,64 +105,61 @@ int main()
     
     while(1)
     {   
-        printf("%.2f", gps_get_altitude());
-        gps_driver_process();
-        sleep_ms(2000);
-
-    //     cyw43_arch_poll();
+        cyw43_arch_poll();
     
-    //     if(cmd != CMD_NONE)
-    //     {
-    //         switch(cmd)
-    //         {
-    //             case CMD_RDY:
-    //                 comm_send_ack(CMD_RDY);
-    //                 break;
+        if(cmd != CMD_NONE)
+        {
+            switch(cmd)
+            {
+                case CMD_RDY:
+                    comm_send_ack(CMD_RDY);
+                    comm_send_gps(gps_data, 3);
+                    break;
 
-    //             case CMD_SENSOR:
-    //             {
-    //                 comm_send_ack(CMD_SENSOR);
-    //                 sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(&i2c_cfg, &bmp, true) * 10);
-    //                 sensor_data[1] = (uint16_t)(hdc2080_read_temperature(&i2c_cfg) * 10);
-    //                 sensor_data[2] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
-    //                 adc_dma_apply_config(&adc_cfg_ph);
-    //                 adc_dma_start(phBuffer, 200);
-    //                 adc_dma_wait();
-    //                 sensor_data[3] = (uint16_t)(SEN0161_read(&ph_cfg, phBuffer, 200) * 10);
-    //                 sensor_data[4] = 15;
-    //                 comm_send_sensor(sensor_data, 5);
-    //                 adc_dma_apply_config(&adc_cfg_us);
-    //                 break;
-    //             }
+                case CMD_SENSOR:
+                {
+                    comm_send_ack(CMD_SENSOR);
+                    sensor_data[0] = (uint16_t)(bmp085_get_pressure_hpa(&i2c_cfg, &bmp, true) * 10);
+                    sensor_data[1] = (uint16_t)(hdc2080_read_temperature(&i2c_cfg) * 10);
+                    sensor_data[2] = (uint16_t)(hdc2080_read_humidity(&i2c_cfg) * 10);
+                    adc_dma_apply_config(&adc_cfg_ph);
+                    adc_dma_start(phBuffer, 200);
+                    adc_dma_wait();
+                    sensor_data[3] = (uint16_t)(SEN0161_read(&ph_cfg, phBuffer, 200) * 10);
+                    sensor_data[4] = 15;
+                    comm_send_sensor(sensor_data, 5);
+                    adc_dma_apply_config(&adc_cfg_us);
+                    break;
+                }
 
-    //             case CMD_US:
-    //                 comm_send_ack(CMD_US);
-    //                 adc_dma_apply_config(&adc_cfg_us);
-    //                 sonar_stream_enabled = true;
-    //                 break;
+                case CMD_US:
+                    comm_send_ack(CMD_US);
+                    adc_dma_apply_config(&adc_cfg_us);
+                    sonar_stream_enabled = true;
+                    break;
 
-    //             case CMD_STOP:
-    //                 comm_send_ack(CMD_STOP);
-    //                 sonar_stream_enabled = false;
-    //                 break;
-    //         }
-    //         cmd = CMD_NONE;
-    //     }
+                case CMD_STOP:
+                    comm_send_ack(CMD_STOP);
+                    sonar_stream_enabled = false;
+                    break;
+            }
+            cmd = CMD_NONE;
+        }
 
-    //     if (sonar_stream_enabled)
-    //     {
-    //         adc_dma_start(captureBuffer, NUM_SAMPLES);
-    //         TUSS4470_trigger(&sSettings, tx_buff);
-    //         adc_dma_wait();
+        if(sonar_stream_enabled)
+        {
+            adc_dma_start(captureBuffer, NUM_SAMPLES);
+            TUSS4470_trigger(&sSettings, tx_buff);
+            adc_dma_wait();
 
-    //         comm_send_sonar(captureBuffer, NUM_SAMPLES);
+            comm_send_sonar(captureBuffer, NUM_SAMPLES);
 
-    //         sleep_ms(20);
-    //     }
-    //     else
-    //     {
-    //         sleep_ms(5);
-    //     }
+            sleep_ms(20);
+        }
+        else
+        {
+            sleep_ms(5);
+        }
     }
 }
 

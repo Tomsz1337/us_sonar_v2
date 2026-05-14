@@ -54,6 +54,23 @@ void comm_send_sensor(uint16_t *data, uint16_t count)
     transport_send(buffer, PROTO_HEADER_SIZE + payload_len);
 }
 
+void comm_send_gps(uint16_t *data, uint16_t count)
+{
+    uint8_t buffer[64];
+    uint16_t payload_len = count * sizeof(uint16_t);
+    if (payload_len > (sizeof(buffer) - PROTO_HEADER_SIZE))
+    {
+        printf("ERROR: payload too large\r\n");
+        return;
+    }
+    proto_header_t *hdr = (proto_header_t*)buffer;
+
+    memcpy(buffer + PROTO_HEADER_SIZE, data, payload_len);
+    proto_build_header(hdr, PKT_GPS, 0, seq_tx++, payload_len);
+
+    transport_send(buffer, PROTO_HEADER_SIZE + payload_len);
+}
+
 void comm_send_sonar(uint16_t *data, uint16_t count)
 {
     uint8_t buffer[2048];
