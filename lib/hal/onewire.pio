@@ -22,30 +22,34 @@ wait_next_cmd:
     jmp wait_next_cmd       side 0
 
 
-; --- 2. ZAPIS POJEDYNCZEGO BITU (Wersja z bezpośrednim testem rejestru) ---
-public write_bit:
-    pull block              side 0      ; Pobierz całą liczbę (0 lub 1) z CPU do OSR
-    mov y, osr              side 0      ; Przerzuć ją do rejestru Y
-    jmp !y write_zero       side 0      ; Jeśli Y == 0 (cała liczba to 0), skocz do write_zero
+; --- 2. ZAPIS POJEDYNCZEGO BITU (Wersja czysta, bez pułapek) ---
+public write_byte:
+    pull block              side 0      ; Czekaj na CAŁY BAJT z CPU do OSR
+    set y, 7                side 0      ; Ustaw licznik pętli na 8 bitów (7 do 0)
 
-    ; --- Zapis 1 (1 cykl Low = 10 us, potem ok. 60 us High) ---
-    nop                     side 1      ; 1 cykl Low = 10 us
-    set x, 2                side 0      ; Przełącz na High.
+bit_loop:
+    out x, 1                side 0      ; Wyciągnij 1 bit (LSB) z OSR do rejestru X
+    jmp !x write_zero       side 0      ; Jeśli bit == 0, skacz do sekcji zera
+
+    ; --- ZAPIS 1 (1 cykl Low = 10 us, potem 5 cykli High = 50 us) ---
+    nop                     side 1      ; 10 us Low
+    set x, 1                side 0      ; Ładujemy licznik dla stanu High (2 obroty)
 w1_high:
-    jmp x-- w1_high         side 0      ; 3 * 20 us = 60 us High
+    jmp x-- w1_high         side 0      ; 2 * 20 us = 40 us High (+1 cykl set = 50 us)
     jmp bit_done            side 0      
-    
-    ; --- Zapis 0 (3 cykle Low = 30 us, potem 30 us Low, razem 60 us) ---
+
+    ; --- ZAPIS 0 (3 cykle Low = 30 us, potem pętla = 20 us, razem 50 us Low) ---
 write_zero:
-    set x, 2                side 1      ; Przełącz na Low
+    nop [1]                 side 1      ; 2 cykle Low = 20 us
+    set x, 0                side 1      ; 1 cykl Low = 10 us. Ładujemy licznik.
 w0_low:
-    jmp x-- w0_low          side 1      ; 3 * 20 us = 60 us Low
-    nop                     side 0      ; 1 cykl High na koniec = 10 us
+    jmp x-- w0_low          side 1      ; 1 * 20 us = 20 us Low (Razem: 20+10+20 = 50 us Low)
+    nop                     side 0      ; 1 cykl High na koniec slotu = 10 us
 
 bit_done:
     nop                     side 0      ; 1 cykl = 10 us Recovery między bitami
-    jmp wait_next_cmd       side 0
-
+    jmp y-- bit_loop        side 0      ; Zmniejsz licznik bitów. Jeśli > 0, leć kolejny bit!
+    
 ; --- 3. ODCZYT POJEDYNCZEGO BITU ---
 public read_bit:
     nop                     side 1      ; 1 cykl Low = 10 us (Inicjalizacja odczytu)

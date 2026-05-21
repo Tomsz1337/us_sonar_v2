@@ -107,11 +107,15 @@ int main()
     while(1)
     {   
         //onewire_reset();
-        data = ds18b20_read_temp();
-        //onewire_reset();
-        //onewire_write_byte(0xCC);
-        //onewire_write_byte(0x44);
-        sleep_ms(500);
+        //data = ds18b20_read_temp();
+        onewire_reset();
+        onewire_write_byte(0xCC);
+        onewire_write_byte(0x44);
+        //sleep_ms(750);
+       // onewire_reset();
+       // onewire_write_byte(0xCC);
+       // onewire_write_byte(0xBE);
+        sleep_ms(100);
 
 
 

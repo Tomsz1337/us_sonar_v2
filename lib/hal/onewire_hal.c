@@ -43,17 +43,20 @@ bool onewire_reset()
     pio_sm_clear_fifos(pio, sm);
     program_jmp(onewire_offset_reset);
     uint32_t presence = pio_sm_get_blocking(pio, sm);
+    sleep_us(200);
     return (presence == 0);
 }
 
 void onewire_write_byte(uint8_t byte) 
 {
-    for(int i = 0; i < 8; i++) 
+    pio_sm_clear_fifos(pio, sm);
+    pio_sm_put_blocking(pio, sm, byte);
+    program_jmp(onewire_offset_write_byte);
+    while(!pio_sm_is_tx_fifo_empty(pio, sm)) 
     {
-        program_jmp(onewire_offset_write_bit);
-        uint32_t bit = (byte >> i) & 0x01;
-        pio_sm_put_blocking(pio, sm, bit);
+        tight_loop_contents();
     }
+    sleep_us(200);
 }
 
 uint8_t onewire_read_byte() 
