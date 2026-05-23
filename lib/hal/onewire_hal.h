@@ -9,12 +9,11 @@
 extern "C" {
 #endif
 
-/// Initiazlie PIO program
 int onewire_init(PIO pio, uint pin);
 bool onewire_reset();
 void onewire_write_byte(uint8_t byte);
-uint8_t onewire_read_byte();
-uint8_t onewire_crc8(const uint8_t *data, size_t len);
+uint32_t onewire_read_byte();
+uint32_t onewire_crc8(const uint32_t *data, size_t len);
 
 #ifdef __cplusplus
 }

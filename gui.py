@@ -72,6 +72,42 @@ def send_cmd(cmd_id):
     print(f"[TX] Sending CMD: {cmd_id} | SEQ: {SEQ}")
     SEQ = (SEQ + 1) & 0xFFFF
     sock.sendto(pkt, (TX_IP, UDP_PORT))
+    
+    if cmd_id == CMD_RDY:
+        set_status_connected("connecting")
+
+def set_status_connected(state: str):
+    """Zmienia wygląd kontrolki i blokuje wielokrotne kliknięcie CONNECT"""
+    if state == "connected":
+        status_led.setText("CONNECTED")
+        status_led.setStyleSheet("""
+            background-color: #2ecc71; 
+            color: white; 
+            font-weight: bold; 
+            border-radius: 5px; 
+            padding: 5px;
+        """)
+        btn_connect.setEnabled(False)  # Blokujemy na stałe po połączeniu
+    elif state == "connecting":
+        status_led.setText("WAITING FOR CONNECTION...")
+        status_led.setStyleSheet("""
+            background-color: #f39c12; 
+            color: white; 
+            font-weight: bold; 
+            border-radius: 5px; 
+            padding: 5px;
+        """)
+        btn_connect.setEnabled(False)  # Blokujemy w trakcie łączenia
+    else:
+        status_led.setText("DISCONNECTED")
+        status_led.setStyleSheet("""
+            background-color: #7f8c8d; 
+            color: white; 
+            font-weight: bold; 
+            border-radius: 5px; 
+            padding: 5px;
+        """)
+        btn_connect.setEnabled(True)
 
 def csv_filename():
     base_name = "recorded_data"
@@ -108,6 +144,10 @@ def update():
             ptype, pid, payload = pkt
             pname = PKT_NAMES.get(ptype, f"UNKNOWN({ptype})")
             print(f"[RX] {pname:<7} | ID: {pid:<3} | Len: {len(payload)}")
+
+            if ptype == PKT_ACK:
+                if pid == CMD_RDY:
+                    set_status_connected("connected")
 
             if ptype == PKT_SENSOR:
                 if len(payload) == 10:
@@ -236,6 +276,15 @@ lay_cut, slider_cut = add_slider("Cutoff", 0, 1000, 0)
 sliders_h = QtWidgets.QHBoxLayout()
 for lay in [lay_y, lay_hi, lay_lo, lay_tvg, lay_cut]: sliders_h.addLayout(lay)
 
+status_led = QtWidgets.QLabel()
+status_led.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+
+btn_connect = QtWidgets.QPushButton("CONNECT")
+btn_connect.clicked.connect(lambda: send_cmd(CMD_RDY))
+
+# Ustawiamy stan początkowy
+set_status_connected("disconnected")
+
 sensor_press = QtWidgets.QLabel("Pressure: ---")
 sensor_temp_air  = QtWidgets.QLabel("Air Temperature: ---")
 sensor_hum   = QtWidgets.QLabel("Humidity: ---")
@@ -250,11 +299,11 @@ med_flt_but.setCheckable(True)
 
 # Control Buttons
 btn_grid = QtWidgets.QGridLayout()
-cmds = [("RDY", CMD_RDY), ("SENSOR", CMD_SENSOR), ("START", CMD_US), ("STOP", CMD_STOP)]
+cmds = [("SENSOR", CMD_SENSOR), ("START", CMD_US), ("STOP", CMD_STOP)]
 for i, (name, cid) in enumerate(cmds):
     b = QtWidgets.QPushButton(name)
     b.clicked.connect(lambda ch, x=cid: send_cmd(x))
-    btn_grid.addWidget(b, i//2, i%2)
+    btn_grid.addWidget(b, i//3, i%3)
 
 sidebar.addLayout(sliders_h)
 sidebar.addWidget(sensor_press)
@@ -262,6 +311,10 @@ sidebar.addWidget(sensor_temp_air)
 sidebar.addWidget(sensor_hum)
 sidebar.addWidget(sensor_pH)
 sidebar.addWidget(sensor_temp_w)
+sidebar.addSpacing(10)
+sidebar.addWidget(status_led)
+sidebar.addWidget(btn_connect)
+sidebar.addSpacing(10)
 sidebar.addWidget(med_flt_but)
 sidebar.addWidget(btn_save)
 sidebar.addLayout(btn_grid)
@@ -275,7 +328,7 @@ timer.timeout.connect(update)
 timer.start(15)
 
 app.aboutToQuit.connect(close_event)
-marker.setValue(100)
+marker.setValue(10)
 
 main_win.show()
 app.exec()

@@ -1,32 +1,32 @@
 #include "spi_hal.h"
 #include <stdint.h>
 
-void SPI_HAL_init(SPI_Config *sSPI_Config)
+void spi_hal_init(spi_config_t *spi_cfg)
 {
-    gpio_set_function(SPI_SCK_PIN, GPIO_FUNC_SPI);
-    gpio_set_function(SPI_MOSI_PIN, GPIO_FUNC_SPI);
-    gpio_set_function(SPI_MISO_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(spi_cfg->sck_pin, GPIO_FUNC_SPI);
+    gpio_set_function(spi_cfg->mosi_pin, GPIO_FUNC_SPI);
+    gpio_set_function(spi_cfg->miso_pin, GPIO_FUNC_SPI);
 
-    gpio_init(SPI_CSn_PIN);
-    gpio_set_dir(SPI_CSn_PIN, true);
-    gpio_put(SPI_CSn_PIN, true);
+    gpio_init(spi_cfg->csn_pin);
+    gpio_set_dir(spi_cfg->csn_pin, true);
+    gpio_put(spi_cfg->csn_pin, true);
 
-    spi_init(sSPI_Config->spi, sSPI_Config->baud_rate);
+    spi_init(spi_cfg->spi, spi_cfg->baud_rate);
 
-    spi_set_format(sSPI_Config->spi, sSPI_Config->data_bits, sSPI_Config->cpol, sSPI_Config->cpha, sSPI_Config->csbf);
+    spi_set_format(spi_cfg->spi, spi_cfg->data_bits, spi_cfg->cpol, spi_cfg->cpha, spi_cfg->csbf);
 
 } 
 
-void SPI_HAL_write(SPI_Config *sSPI_Config, uint8_t *tx_data, uint32_t length)
+void spi_hal_write(spi_config_t *spi_cfg, uint8_t *tx_data, uint32_t length)
 {
-    gpio_put(SPI_CSn_PIN, false);
-    spi_write_blocking(sSPI_Config->spi, tx_data, length);
-    gpio_put(SPI_CSn_PIN, true);
+    gpio_put(spi_cfg->csn_pin, false);
+    spi_write_blocking(spi_cfg->spi, tx_data, length);
+    gpio_put(spi_cfg->csn_pin, true);
 }
 
-void SPI_HAL_read(SPI_Config *sSPI_Config, uint8_t *tx_data,uint8_t *rx_data, uint32_t length)
+void spi_hal_read(spi_config_t *spi_cfg, uint8_t *tx_data,uint8_t *rx_data, uint32_t length)
 {
-    gpio_put(SPI_CSn_PIN, false);
-    spi_write_read_blocking(sSPI_Config->spi, tx_data, rx_data, length);
-    gpio_put(SPI_CSn_PIN, true);    
+    gpio_put(spi_cfg->csn_pin, false);
+    spi_write_read_blocking(spi_cfg->spi, tx_data, rx_data, length);
+    gpio_put(spi_cfg->csn_pin, true);    
 }

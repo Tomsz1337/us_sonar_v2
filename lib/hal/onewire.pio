@@ -1,62 +1,51 @@
 .program onewire
 .side_set 1 opt pindirs
 
-; --- 1. SEKWENCJA RESETU (Naprawiona) ---
 public reset:
-    set x, 23               side 1      ; Ładujemy 23 (czyli 24 obroty)
+    set x, 29               side 1      
 reset_low:
-    jmp x-- reset_low [1]   side 1      ; jmp (1 cykl) + opóźnienie [1] (1 cykl) = 2 cykle (20 us)
-                                        ; 24 * 20 us = DOKŁADNIE 480 us stanu LOW!
-
-    set x, 5                side 0      ; Puszczamy linię. Czekamy 6 * 10 us = 60 us.
+    jmp x-- reset_low [7]   side 1     
+    set x, 3                side 0      
 wait_p:
-    jmp x-- wait_p          side 0      
-
-    in pins, 1              side 0      ; Próbkowanie Presence Pulse
+    jmp x-- wait_p [7]      side 0      
+    in pins, 1              side 0     
     push block              side 0      
-
-    set x, 20               side 0      ; Odpoczynek po resecie (Recovery) ok. 420 us
+    set x, 25               side 0      
 r_rec:
-    jmp x-- r_rec [1]       side 0      ; jmp + [1] = 2 cykle (20 us). 21 * 20 us = 420 us
+    jmp x-- r_rec [7]       side 0     
 wait_next_cmd:
-    jmp wait_next_cmd       side 0
+    jmp wait_next_cmd       side 0      
 
-
-; --- 2. ZAPIS POJEDYNCZEGO BITU (Wersja czysta, bez pułapek) ---
 public write_byte:
-    pull block              side 0      ; Czekaj na CAŁY BAJT z CPU do OSR
-    set y, 7                side 0      ; Ustaw licznik pętli na 8 bitów (7 do 0)
-
+    pull block              side 0      
+    set y, 7                side 0      
 bit_loop:
-    out x, 1                side 0      ; Wyciągnij 1 bit (LSB) z OSR do rejestru X
-    jmp !x write_zero       side 0      ; Jeśli bit == 0, skacz do sekcji zera
-
-    ; --- ZAPIS 1 (1 cykl Low = 10 us, potem 5 cykli High = 50 us) ---
-    nop                     side 1      ; 10 us Low
-    set x, 1                side 0      ; Ładujemy licznik dla stanu High (2 obroty)
+    out x, 1                side 0      
+    jmp !x write_zero       side 0      
+    nop                     side 1      
+    set x, 26               side 0      
 w1_high:
-    jmp x-- w1_high         side 0      ; 2 * 20 us = 40 us High (+1 cykl set = 50 us)
-    jmp bit_done            side 0      
-
-    ; --- ZAPIS 0 (3 cykle Low = 30 us, potem pętla = 20 us, razem 50 us Low) ---
+    jmp x-- w1_high         side 0     
+    jmp bit_next            side 0      
 write_zero:
-    nop [1]                 side 1      ; 2 cykle Low = 20 us
-    set x, 0                side 1      ; 1 cykl Low = 10 us. Ładujemy licznik.
+    set x, 28               side 1      
 w0_low:
-    jmp x-- w0_low          side 1      ; 1 * 20 us = 20 us Low (Razem: 20+10+20 = 50 us Low)
-    nop                     side 0      ; 1 cykl High na koniec slotu = 10 us
+    jmp x-- w0_low          side 1      
+    nop                     side 0 [1]  
+bit_next:
+    jmp y-- bit_loop        side 0     
+    jmp write_byte          side 0     
 
-bit_done:
-    nop                     side 0      ; 1 cykl = 10 us Recovery między bitami
-    jmp y-- bit_loop        side 0      ; Zmniejsz licznik bitów. Jeśli > 0, leć kolejny bit!
-    
-; --- 3. ODCZYT POJEDYNCZEGO BITU ---
-public read_bit:
-    nop                     side 1      ; 1 cykl Low = 10 us (Inicjalizacja odczytu)
-    in pins, 1              side 0      ; Próbkowanie ODRAZU w kolejnym cyklu (czyli dokładnie w 10-12 us)
+public read_byte:
+    set y, 7                side 0     
+read_loop:
+    nop                     side 1     
+    nop                     side 0 [4]  
+    in pins, 1              side 0      
+    set x, 24               side 0      
+read_delay:
+    jmp x-- read_delay      side 0      
+    jmp y-- read_loop       side 0         
     push block              side 0      
-    
-    set x, 2                side 0      ; Odczekaj resztę szczeliny (ok. 50-60 us)
-r_high:
-    jmp x-- r_high          side 0      ; 3 * 20 us = 60 us
-    jmp wait_next_cmd       side 0
+halt_loop:
+    jmp halt_loop           side 0      

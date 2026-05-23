@@ -23,7 +23,7 @@ void TUSS4470_write(TUSS4470_settings *sSettings, uint8_t addr, uint8_t register
 	tx_buff[1] = register_data;
 	tx_buff[0] |= SPI_oddParity(tx_buff[0], tx_buff[1]); 
 	
-	SPI_HAL_write(&sSettings->TUSS4470_SPI_Config, tx_buff, 2);
+	spi_hal_write(&sSettings->TUSS4470_spi_config, tx_buff, 2);
 }
 
 void TUSS4470_read(TUSS4470_settings *sSettings, uint8_t addr, uint8_t *tx_buff, uint8_t *rx_buff)
@@ -32,12 +32,11 @@ void TUSS4470_read(TUSS4470_settings *sSettings, uint8_t addr, uint8_t *tx_buff,
 	tx_buff[1] = 0x00;
 	tx_buff[0] |= SPI_oddParity(tx_buff[0], tx_buff[1]);
 
-	SPI_HAL_read(&sSettings->TUSS4470_SPI_Config, tx_buff, rx_buff, 2);
+	spi_hal_read(&sSettings->TUSS4470_spi_config, tx_buff, rx_buff, 2);
 }
 
 void TUSS4470_init(TUSS4470_settings *sSettings, uint8_t *tx_buff)
 {
-	SPI_HAL_init(&sSettings->TUSS4470_SPI_Config);
 	pulse_gen_program_init(&sSettings->sPIO, sSettings->freqHz, sSettings->burstPin);
 
 	TUSS4470_write(sSettings, BPF_CONFIG_1_addr, sSettings->BPF_CONFIG_1, tx_buff);

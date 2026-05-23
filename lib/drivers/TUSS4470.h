@@ -24,11 +24,11 @@ extern "C" {
 
 /// TUSS4470 settings structure
 typedef struct {
-    SPI_Config TUSS4470_SPI_Config;  ///< SPI configuration
-    PIO_settings sPIO;               ///< PIO settings for burst generation
-    uint32_t freqHz;                 ///< Frequency for burst signal
-    uint8_t burstPin;                ///< Pin used for burst output
-    uint8_t nPulses;                 ///< Number of pulses in burst
+    spi_config_t TUSS4470_spi_config;   ///< SPI configuration
+    PIO_settings sPIO;                  ///< PIO settings for burst generation
+    uint32_t freqHz;                    ///< Frequency for burst signal
+    uint8_t burstPin;                   ///< Pin used for burst output
+    uint8_t nPulses;                     ///< Number of pulses in burst
 
     // Register settings
     unsigned char BPF_CONFIG_1;
