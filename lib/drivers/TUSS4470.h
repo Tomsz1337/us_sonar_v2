@@ -24,12 +24,9 @@ extern "C" {
 
 /// TUSS4470 settings structure
 typedef struct {
-    spi_config_t TUSS4470_spi_config;   ///< SPI configuration
-    PIO_settings sPIO;                  ///< PIO settings for burst generation
-    uint32_t freqHz;                    ///< Frequency for burst signal
-    uint8_t burstPin;                   ///< Pin used for burst output
-    uint8_t nPulses;                     ///< Number of pulses in burst
-
+    spi_config_t TUSS4470_spi_config;       ///< SPI configuration
+    pulse_gen_cfg_t *pg_cfg;                ///< pulse generator settings
+   
     // Register settings
     unsigned char BPF_CONFIG_1;
     unsigned char BPF_CONFIG_2;
@@ -41,31 +38,44 @@ typedef struct {
     unsigned char ZC_CONFIG;
     unsigned char BURST_PULSE;
     unsigned char TOF_CONFIG;
-} TUSS4470_settings;
+} TUSS4470_config;
 
 /// Write one byte to TUSS4470 register
-/// \param sSettings Pointer to TUSS4470 settings structure
+/// \param cfg       Pointer to TUSS4470 settings structure
 /// \param addr      Register address
 /// \param data      Byte to write
 /// \param tx_buff   Transmission buffer (must be at least 2 bytes)
-void TUSS4470_write(TUSS4470_settings *sSettings, unsigned char addr, unsigned char data, unsigned char *tx_buff);
+void TUSS4470_write(TUSS4470_config *cfg, unsigned char addr, unsigned char data, unsigned char *tx_buff);
 
 /// Read one byte from TUSS4470 register
-/// \param sSettings Pointer to TUSS4470 settings structure
+/// \param cfg Pointer to TUSS4470 settings structure
 /// \param addr      Register address
 /// \param tx_buff   Transmission buffer (at least 2 bytes)
 /// \param rx_buff   Receive buffer (at least 2 bytes)
-void TUSS4470_read(TUSS4470_settings *sSettings, unsigned char addr, unsigned char *tx_buff, unsigned char *rx_buff);
+void TUSS4470_read(TUSS4470_config *cfg, unsigned char addr, unsigned char *tx_buff, unsigned char *rx_buff);
 
 /// Initialize TUSS4470 device with predefined register values
-/// \param sSettings Pointer to TUSS4470 settings structure
+/// \param cfg Pointer to TUSS4470 settings structure
 /// \param tx_buff   Transmission buffer (at least 2 bytes)
-void TUSS4470_init(TUSS4470_settings *sSettings, unsigned char *tx_buff);
+void TUSS4470_init(TUSS4470_config *cfg, unsigned char *tx_buff);
 
 /// Trigger burst on TUSS4470 using configured PIO and burst parameters
-/// \param sSettings Pointer to TUSS4470 settings structure
+/// \param cfg Pointer to TUSS4470 settings structure
 /// \param tx_buff   Transmission buffer (at least 2 bytes)
-void TUSS4470_trigger(TUSS4470_settings *sSettings, uint8_t *tx_buff);
+void TUSS4470_trigger(TUSS4470_config *cfg, uint8_t *tx_buff);
+
+typedef struct {
+    bool communication_ok;   
+    uint8_t device_id;       
+    uint8_t rev_id;          
+    uint8_t fault_status;    
+    bool vdrv_ready;        
+    bool pulse_num_flt;      
+    bool drv_pulse_flt;      
+    bool ee_crc_flt;         
+} TUSS4470_Diag_t;
+
+TUSS4470_Diag_t TUSS4470_GetDiagnostics(void);
 
 #ifdef __cplusplus
 }

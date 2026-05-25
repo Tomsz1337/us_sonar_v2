@@ -26,7 +26,7 @@ static uint16_t phBuffer[200];
 static uint16_t sensor_data[5];
 static uint16_t gps_data[3];
 
-bool sonar_stream_enabled = false;
+static bool sonar_stream_enabled = false;
 volatile cmd_id_t cmd = CMD_NONE;
 
 int main() 
@@ -35,7 +35,7 @@ int main()
     comm_init();
     
      // ===== HAL CONFIG =====
-    I2C_config i2c_cfg = {
+    const I2C_config i2c_cfg = {
         .i2c = i2c0,
         .baudrate = 100000,
         .sda_pin = 0,
@@ -43,19 +43,19 @@ int main()
     };
     i2c_init_HAL(&i2c_cfg);
 
-    adc_dma_config_t adc_cfg_us = {
+    const adc_dma_config_t adc_cfg_us = {
         .adc_channel = 0,
         .gpio_pin = 26,
         .sample_rate = 50000
     };
-    adc_dma_config_t adc_cfg_ph = {
+    const adc_dma_config_t adc_cfg_ph = {
         .adc_channel = 2,
         .gpio_pin = 28,
         .sample_rate = 1000
     };
     adc_dma_init();
 
-    uart_config_t uart_cfg = {
+    const uart_config_t uart_cfg = {
         .inst = uart1,
         .tx_pin = 8,
         .rx_pin = 9,
@@ -65,7 +65,7 @@ int main()
 
     onewire_init(pio1,16);
 
-    spi_config_t spi_cfg = {
+    const spi_config_t spi_cfg = {
         .sck_pin = 2,
         .miso_pin = 3,
         .mosi_pin = 4,
@@ -96,12 +96,14 @@ int main()
         .voltage_divider_ratio = 1.0f
     };
 
-    TUSS4470_settings TUSS4470;
+    TUSS4470_config TUSS4470;
     uint8_t tx_buff[2] = {0};
     TUSS4470.TUSS4470_spi_config = spi_cfg;
-    TUSS4470.burstPin = 18;
-    TUSS4470.nPulses = 16;
-    TUSS4470.freqHz = 200000;
+    TUSS4470.pg_cfg->pin = 18;
+    TUSS4470.pg_cfg->nPulses = 16;
+    TUSS4470.pg_cfg->freqHz = 200000;
+    TUSS4470.pg_cfg->pio = pio0;
+    TUSS4470.pg_cfg->sm = 0;
     TUSS4470.VDRV_CTRL = 0x0F;  
     TUSS4470.BPF_CONFIG_1 = 0x1D;  
     TUSS4470.DEV_CTRL_2 = 0x00;
@@ -113,6 +115,7 @@ int main()
     while(cmd != CMD_RDY)
     {
         cyw43_arch_poll();
+        //comm_send_rdy();
         sleep_ms(1);
     }
     comm_send_ack(CMD_RDY);

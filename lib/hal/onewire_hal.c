@@ -5,9 +5,11 @@
 static PIO pio;
 static int offset;
 static int sm;
+static uint gpio_pin;
 
 int onewire_init(PIO pio_inst, uint pin) {
     pio = pio_inst;
+    gpio_pin = pin;
     float div = (float)clock_get_hz(clk_sys) / 500000; 
     
     offset = pio_add_program(pio, &onewire_program);
@@ -80,4 +82,30 @@ uint32_t onewire_crc8(const uint32_t *data, size_t len)
         }
     }
     return crc;
+}
+
+onewire_diag_t onewire_get_diagnostics(void)
+{
+    onewire_diag_t diag = {0};
+
+    if (pio == NULL)
+    {
+        return diag;
+    }
+
+    // 1. Check if the assigned state machine is running
+    uint32_t enabled_mask = (1u << (PIO_CTRL_SM_ENABLE_LSB + sm));
+    diag.pio_enabled = (pio->ctrl & enabled_mask) ? true : false;
+
+    // 2. Check Pin Multiplexing (Function Select)
+    uint32_t expected_mux = (pio == pio0) ? GPIO_FUNC_PIO0 : GPIO_FUNC_PIO1;
+    diag.pin_mux_correct = (gpio_get_function(gpio_pin) == expected_mux) ? true : false;
+
+    // 3. Electrical Sanity Check: OneWire requires an external pull-up resistor.
+    diag.line_idle_high = gpio_get(gpio_pin);
+
+    // 4. Get current Program Counter (PC)
+    diag.program_counter = pio_sm_get_pc(pio, sm);
+
+    return diag;
 }

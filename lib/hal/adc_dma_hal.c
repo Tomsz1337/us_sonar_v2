@@ -41,3 +41,43 @@ void adc_dma_wait(void)
     adc_run(false);
     adc_fifo_drain();
 }
+
+adc_dma_hal_diag_t adc_dma_hal_get_diagnostics(const adc_dma_config_t *cfg, int dma_channel)
+{
+    adc_dma_hal_diag_t diag = {0};
+
+    if (cfg == NULL)
+    {
+        return diag;
+    }
+
+    // 1. Verify if the ADC peripheral is powered up and running (EN bit in CS register)
+    diag.adc_enabled = (adc_hw->cs & ADC_CS_EN_BITS) ? true : false;
+
+    // 2. Verify Pin Configuration for Analog Input
+    if (gpio_get_function(cfg->gpio_pin) == GPIO_FUNC_NULL &&
+        !gpio_is_pulled_up(cfg->gpio_pin) &&
+        !gpio_is_pulled_down(cfg->gpio_pin))
+    {
+        diag.pin_analog_mode = true;
+    }
+    else
+    {
+        diag.pin_analog_mode = false;
+    }
+
+    // 3. Verify DMA Channel status
+    if (dma_channel >= 0 && dma_channel < NUM_DMA_CHANNELS)
+    {
+        diag.dma_channel_valid = true;
+        
+        // Read the raw CTRL_TRIG register of this DMA channel to inspect flags (BUSY, AHB_ERROR, etc.)
+        diag.dma_ctrl_status = dma_hw->ch[dma_channel].ctrl_trig;
+    }
+    else
+    {
+        diag.dma_channel_valid = false;
+    }
+
+    return diag;
+}
