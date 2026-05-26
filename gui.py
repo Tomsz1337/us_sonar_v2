@@ -77,7 +77,6 @@ def send_cmd(cmd_id):
         set_status_connected("connecting")
 
 def set_status_connected(state: str):
-    """Zmienia wygląd kontrolki i blokuje wielokrotne kliknięcie CONNECT"""
     if state == "connected":
         status_led.setText("CONNECTED")
         status_led.setStyleSheet("""
@@ -87,7 +86,7 @@ def set_status_connected(state: str):
             border-radius: 5px; 
             padding: 5px;
         """)
-        btn_connect.setEnabled(False)  # Blokujemy na stałe po połączeniu
+        btn_connect.setEnabled(False)  
     elif state == "connecting":
         status_led.setText("WAITING FOR CONNECTION...")
         status_led.setStyleSheet("""
@@ -97,7 +96,7 @@ def set_status_connected(state: str):
             border-radius: 5px; 
             padding: 5px;
         """)
-        btn_connect.setEnabled(False)  # Blokujemy w trakcie łączenia
+        btn_connect.setEnabled(False)  
     else:
         status_led.setText("DISCONNECTED")
         status_led.setStyleSheet("""
@@ -282,7 +281,6 @@ status_led.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
 btn_connect = QtWidgets.QPushButton("CONNECT")
 btn_connect.clicked.connect(lambda: send_cmd(CMD_RDY))
 
-# Ustawiamy stan początkowy
 set_status_connected("disconnected")
 
 sensor_press = QtWidgets.QLabel("Pressure: ---")

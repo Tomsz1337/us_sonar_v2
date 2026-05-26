@@ -15,11 +15,11 @@ typedef struct {
     uint baudrate;
     uint sda_pin;
     uint scl_pin;
-} I2C_config;
+}i2c_config_t;
 
-uint i2c_init_HAL(const I2C_config *cfg);
-int i2c_read_HAL(const I2C_config *cfg, uint8_t addr, uint8_t *dst, size_t len, bool nostop);
-int i2c_write_HAL(const I2C_config *cfg, uint8_t addr, const uint8_t *src, size_t len, bool nostop);
+uint i2c_init_HAL(const i2c_config_t *cfg);
+int i2c_read_HAL(const i2c_config_t *cfg, uint8_t addr, uint8_t *dst, size_t len, bool nostop);
+int i2c_write_HAL(const i2c_config_t *cfg, uint8_t addr, const uint8_t *src, size_t len, bool nostop);
 
 typedef struct {
     bool is_enabled;          ///< True if the I2C peripheral is active in hardware
@@ -30,7 +30,7 @@ typedef struct {
 } i2c_hal_diag_t;
 
 /** Retrieves physical and configuration diagnostics for the specified I2C instance. */
-i2c_hal_diag_t i2c_hal_get_diagnostics(const I2C_config *cfg);
+i2c_hal_diag_t i2c_hal_get_diagnostics(const i2c_config_t *cfg);
 
 #ifdef __cplusplus
 }

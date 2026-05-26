@@ -8,9 +8,11 @@ typedef struct {
     uint adc_channel;
     uint gpio_pin;
     float sample_rate;
+    uint channel;
+    dma_channel_config dma_chan_cfg
 } adc_dma_config_t;
 
-void adc_dma_init(void); 
+void adc_dma_init(adc_dma_config_t *cfg); 
 void adc_dma_apply_config(const adc_dma_config_t *cfg);
 void adc_dma_start(uint16_t *buffer, size_t count);
 void adc_dma_wait(void);
@@ -23,4 +25,4 @@ typedef struct {
 } adc_dma_hal_diag_t;
 
 /** Retrieves configuration and hardware engine diagnostics for the ADC-DMA subsystem. */
-adc_dma_hal_diag_t adc_dma_hal_get_diagnostics(const adc_dma_config_t *cfg, int dma_channel);
+adc_dma_hal_diag_t adc_dma_hal_get_diagnostics(const adc_dma_config_t *cfg);

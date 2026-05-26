@@ -3,14 +3,13 @@
 static uint dma_chan;
 static dma_channel_config dma_cfg;
 
-void adc_dma_init()
+void adc_dma_init(adc_dma_config_t *cfg)
 {
     adc_init();
     adc_fifo_setup(true, true, 1, false, false);
 
-    dma_chan = dma_claim_unused_channel(true);
-    dma_cfg = dma_channel_get_default_config(dma_chan);
-
+    cfg->channel = dma_chan = dma_claim_unused_channel(true);
+    cfg->dma_chan_cfg = dma_cfg = dma_channel_get_default_config(dma_chan);
     channel_config_set_transfer_data_size(&dma_cfg, DMA_SIZE_16);
     channel_config_set_read_increment(&dma_cfg, false);
     channel_config_set_write_increment(&dma_cfg, true);
@@ -42,7 +41,7 @@ void adc_dma_wait(void)
     adc_fifo_drain();
 }
 
-adc_dma_hal_diag_t adc_dma_hal_get_diagnostics(const adc_dma_config_t *cfg, int dma_channel)
+adc_dma_hal_diag_t adc_dma_hal_get_diagnostics(const adc_dma_config_t *cfg)
 {
     adc_dma_hal_diag_t diag = {0};
 
@@ -67,12 +66,12 @@ adc_dma_hal_diag_t adc_dma_hal_get_diagnostics(const adc_dma_config_t *cfg, int 
     }
 
     // 3. Verify DMA Channel status
-    if (dma_channel >= 0 && dma_channel < NUM_DMA_CHANNELS)
+    if (cfg->channel >= 0 && cfg->channel < NUM_DMA_CHANNELS)
     {
         diag.dma_channel_valid = true;
         
         // Read the raw CTRL_TRIG register of this DMA channel to inspect flags (BUSY, AHB_ERROR, etc.)
-        diag.dma_ctrl_status = dma_hw->ch[dma_channel].ctrl_trig;
+        diag.dma_ctrl_status = dma_hw->ch[cfg->channel].ctrl_trig;
     }
     else
     {
