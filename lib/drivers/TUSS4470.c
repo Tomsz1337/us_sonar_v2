@@ -3,32 +3,6 @@
 #include "hardware/gpio.h"
 #include "pulse_gen.h"
 
-TUSS4470_Diag_t TUSS4470_GetDiagnostics(void) 
-{
-    TUSS4470_Diag_t diag = {0};
-    diag.device_id = TUSS4470_SPI_Read(0x1D);
-    diag.rev_id    = TUSS4470_SPI_Read(0x1E);
-
-    if(diag.device_id == 0xB9) 
-	{
-        diag.communication_ok = true;
-    } 
-	else 
-	{
-        diag.communication_ok = false;
-        return diag; 
-    }
-
-    diag.fault_status = TUSS4470_SPI_Read(0x1C);
-
-    diag.vdrv_ready    = (diag.fault_status & (1 << 3)) ? true : false; 
-    diag.pulse_num_flt = (diag.fault_status & (1 << 2)) ? true : false; 
-    diag.drv_pulse_flt = (diag.fault_status & (1 << 1)) ? true : false; 
-    diag.ee_crc_flt    = (diag.fault_status & (1 << 0)) ? true : false; 
-
-    return diag;
-}
-
 uint8_t SPI_oddParity(uint8_t hNibble, uint8_t lNibble)
 {
 	uint16_t SPIframe = (hNibble << 8) | lNibble;
@@ -52,8 +26,9 @@ void TUSS4470_write(TUSS4470_config *cfg, uint8_t addr, uint8_t register_data, u
 	spi_hal_write(&cfg->TUSS4470_spi_config, tx_buff, 2);
 }
 
-void TUSS4470_read(TUSS4470_config *cfg, uint8_t addr, uint8_t *tx_buff, uint8_t *rx_buff)
+void TUSS4470_read(TUSS4470_config *cfg, uint8_t addr, uint8_t *rx_buff)
 {
+	uint8_t tx_buff[2];
 	tx_buff[0] = ((addr & 0x3f) << 1) + 0x80;
 	tx_buff[1] = 0x00;
 	tx_buff[0] |= SPI_oddParity(tx_buff[0], tx_buff[1]);
@@ -83,4 +58,33 @@ void TUSS4470_trigger(TUSS4470_config *cfg, uint8_t *tx_buff)
     pulse_gen_start(cfg->pg_cfg);
     sleep_us(100);
     TUSS4470_write(cfg, 0x1B, 0x00, tx_buff); 
+}
+
+TUSS4470_Diag_t TUSS4470_GetDiagnostics(TUSS4470_config *cfg) 
+{
+	uint8_t buff[2];
+    TUSS4470_Diag_t diag = {0};
+	TUSS4470_read(cfg, 0x1D, buff);
+    diag.device_id = buff[0];
+	TUSS4470_read(cfg, 0x1E, buff);
+    diag.rev_id    = buff[0];
+
+    if(diag.device_id == 0xB9) 
+	{
+        diag.communication_ok = true;
+    } 
+	else 
+	{
+        diag.communication_ok = false;
+        return diag; 
+    }
+	TUSS4470_read(cfg, 0x1C, buff);
+    diag.fault_status = buff[0];
+
+    diag.vdrv_ready    = (diag.fault_status & (1 << 3)) ? true : false; 
+    diag.pulse_num_flt = (diag.fault_status & (1 << 2)) ? true : false; 
+    diag.drv_pulse_flt = (diag.fault_status & (1 << 1)) ? true : false; 
+    diag.ee_crc_flt    = (diag.fault_status & (1 << 0)) ? true : false; 
+
+    return diag;
 }

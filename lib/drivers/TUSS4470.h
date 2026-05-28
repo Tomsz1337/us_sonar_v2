@@ -50,9 +50,8 @@ void TUSS4470_write(TUSS4470_config *cfg, unsigned char addr, unsigned char data
 /// Read one byte from TUSS4470 register
 /// \param cfg Pointer to TUSS4470 settings structure
 /// \param addr      Register address
-/// \param tx_buff   Transmission buffer (at least 2 bytes)
 /// \param rx_buff   Receive buffer (at least 2 bytes)
-void TUSS4470_read(TUSS4470_config *cfg, unsigned char addr, unsigned char *tx_buff, unsigned char *rx_buff);
+void TUSS4470_read(TUSS4470_config *cfg, unsigned char addr, unsigned char *rx_buff);
 
 /// Initialize TUSS4470 device with predefined register values
 /// \param cfg Pointer to TUSS4470 settings structure
@@ -75,7 +74,7 @@ typedef struct {
     bool ee_crc_flt;         
 } TUSS4470_Diag_t;
 
-TUSS4470_Diag_t TUSS4470_GetDiagnostics(void);
+TUSS4470_Diag_t TUSS4470_GetDiagnostics(TUSS4470_config *cfg);
 
 #ifdef __cplusplus
 }

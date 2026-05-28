@@ -18,6 +18,9 @@
 #include "NEO6M.h"
 
 #include "comm.h"
+//#ifdef ENABLE_BITE
+#include "bite.h"
+//#endif
 
 #define NUM_SAMPLES 1000
 
@@ -35,7 +38,7 @@ int main()
     comm_init();
     
      // ===== HAL CONFIG =====
-    const I2C_config i2c_cfg = {
+    i2c_config_t i2c_cfg = {
         .i2c = i2c0,
         .baudrate = 100000,
         .sda_pin = 0,
@@ -43,19 +46,19 @@ int main()
     };
     i2c_init_HAL(&i2c_cfg);
 
-    const adc_dma_config_t adc_cfg_us = {
+    adc_dma_config_t adc_cfg_us = {
         .adc_channel = 0,
         .gpio_pin = 26,
         .sample_rate = 50000
     };
-    const adc_dma_config_t adc_cfg_ph = {
+    adc_dma_config_t adc_cfg_ph = {
         .adc_channel = 2,
         .gpio_pin = 28,
         .sample_rate = 1000
     };
-    adc_dma_init();
+    adc_dma_init(&adc_cfg_us);
 
-    const uart_config_t uart_cfg = {
+    uart_config_t uart_cfg = {
         .inst = uart1,
         .tx_pin = 8,
         .rx_pin = 9,
@@ -65,7 +68,7 @@ int main()
 
     onewire_init(pio1,16);
 
-    const spi_config_t spi_cfg = {
+    spi_config_t spi_cfg = {
         .sck_pin = 2,
         .miso_pin = 3,
         .mosi_pin = 4,
@@ -111,6 +114,20 @@ int main()
     TUSS4470.ECHO_INT_CONFIG = 0x19;
 
     TUSS4470_init(&TUSS4470, tx_buff);
+    for(int i = 15; i > 0; --i)
+    {
+        printf("%d\n", i);
+        sleep_ms(1000);
+    }
+    //#ifdef ENABLE_BITE
+    if (!BITE_Run_All_Tests())
+    {
+        while (1) 
+        {
+            tight_loop_contents();
+        }
+    }
+    //#endif
 
     while(cmd != CMD_RDY)
     {

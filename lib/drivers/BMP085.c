@@ -2,7 +2,7 @@
 
 #define BMP085_ADDR 0x77
 
-uint16_t bmp085_read_raw_temp(const I2C_config *cfg)
+uint16_t bmp085_read_raw_temp(const i2c_config_t *cfg)
 {
     uint8_t buf[2];
     buf[0] = 0xF4;
@@ -18,7 +18,7 @@ uint16_t bmp085_read_raw_temp(const I2C_config *cfg)
     return ((uint16_t)data[0] << 8) | data[1];
 }
 
-uint32_t bmp085_read_raw_pressure(const I2C_config *cfg)
+uint32_t bmp085_read_raw_pressure(const i2c_config_t *cfg)
 {
     uint8_t buf[2];
     buf[0] = 0xF4;
@@ -35,7 +35,7 @@ uint32_t bmp085_read_raw_pressure(const I2C_config *cfg)
     return (((uint32_t)data[0] << 16 | (uint32_t)data[1] << 8 | data[2]) >> 8);
 }
 
-static int16_t bmp085_read_int16(const I2C_config *cfg, uint8_t addr, uint8_t reg)
+static int16_t bmp085_read_int16(const i2c_config_t *cfg, uint8_t addr, uint8_t reg)
 {
     uint8_t buf[2];
 
@@ -45,7 +45,7 @@ static int16_t bmp085_read_int16(const I2C_config *cfg, uint8_t addr, uint8_t re
     return (int16_t)((buf[0] << 8) | buf[1]);
 }
 
-static uint16_t bmp085_read_uint16(const I2C_config *cfg, uint8_t addr, uint8_t reg)
+static uint16_t bmp085_read_uint16(const i2c_config_t *cfg, uint8_t addr, uint8_t reg)
 {
     uint8_t buf[2];
 
@@ -55,7 +55,7 @@ static uint16_t bmp085_read_uint16(const I2C_config *cfg, uint8_t addr, uint8_t 
     return (uint16_t)((buf[0] << 8) | buf[1]);
 }
 
-void bmp085_read_calibration(const I2C_config *cfg, uint8_t addr, bmp085_calib_t *calib)
+void bmp085_read_calibration(const i2c_config_t *cfg, uint8_t addr, bmp085_calib_t *calib)
 {
     calib->AC1 = bmp085_read_int16(cfg, addr, 0xAA);
     calib->AC2 = bmp085_read_int16(cfg, addr, 0xAC);
@@ -72,7 +72,7 @@ void bmp085_read_calibration(const I2C_config *cfg, uint8_t addr, bmp085_calib_t
     calib->MD  = bmp085_read_int16(cfg, addr, 0xBE);
 }
 
-bool bmp085_init(const I2C_config *cfg)
+bool bmp085_init(const i2c_config_t *cfg)
 {
     uint8_t id_reg = 0xD0;
     uint8_t id;
@@ -122,7 +122,7 @@ int32_t bmp085_pressure(bmp085_calib_t *c, uint16_t UT, uint32_t UP)
     return p + ((X1 + X2 + 3791) >> 4);
 }
 
-float bmp085_get_pressure_hpa(const I2C_config *cfg, bmp085_calib_t *c, bool normalized)
+float bmp085_get_pressure_hpa(const i2c_config_t *cfg, bmp085_calib_t *c, bool normalized)
 {
     uint16_t UT = bmp085_read_raw_temp(cfg);
     sleep_ms(5);
@@ -138,3 +138,45 @@ float bmp085_get_altitude(float alt)
     altitude = alt;
 }
 
+bmp085_diag_t bmp085_get_diagnostics(const i2c_config_t *cfg, const bmp085_calib_t *c)
+{
+    bmp085_diag_t diag = {0};
+
+    if (cfg == NULL || c == NULL)
+    {
+        return diag;
+    }
+
+    uint8_t id_reg = 0xD0;
+    uint8_t id = 0;
+
+    // 1. Read Chip ID register to confirm basic I2C communication
+    int res1 = i2c_write_HAL(cfg, BMP085_ADDR, &id_reg, 1, true);
+    int res2 = i2c_read_HAL(cfg, BMP085_ADDR, &id, 1, false);
+
+    diag.chip_id = id;
+
+    if (res1 < 0 || res2 < 0 || id != 0x55)
+    {
+        diag.i2c_ack_ok = false;
+        diag.calib_data_valid = false;
+        return diag;
+    }
+
+    diag.i2c_ack_ok = true;
+
+    // 2. Validate calibration coefficients integrity
+    // Saturated (0x0000 or 0xFFFF) coefficients mean communication/EEPROM failure
+    if (c->AC1 == 0 || c->AC1 == -1 ||
+        c->AC4 == 0 || c->AC4 == 0xFFFF ||
+        c->AC6 == 0 || c->AC6 == 0xFFFF)
+    {
+        diag.calib_data_valid = false;
+    }
+    else
+    {
+        diag.calib_data_valid = true;
+    }
+
+    return diag;
+}

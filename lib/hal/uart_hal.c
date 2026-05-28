@@ -1,8 +1,10 @@
 #include "uart_hal.h"
 
+static uint baudrate;
+
 void uart_hal_init(const uart_config_t *config) 
 {
-    uart_init(config->inst, config->baud_rate);
+    baudrate = uart_init(config->inst, config->baud_rate);
     gpio_set_function(config->tx_pin, GPIO_FUNC_UART);
     gpio_set_function(config->rx_pin, GPIO_FUNC_UART);
     uart_set_hw_flow(config->inst, false, false);
@@ -43,7 +45,7 @@ uart_hal_diag_t uart_hal_get_diagnostics(const uart_config_t *config)
     }
 
     // 3. Get the real operating baudrate from hardware clock registers
-    diag.actual_baudrate = uart_get_baudrate(config->inst);
+    diag.actual_baudrate = baudrate;
 
     // 4. Digital Loopback Test (Only run if the peripheral is enabled)
     if (diag.is_enabled)

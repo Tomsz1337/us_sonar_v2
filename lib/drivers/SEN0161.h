@@ -25,7 +25,7 @@ typedef struct
     bool adc_saturation_low; // True if ADC is at zero (short to GND)
 } SEN0161_Diag_t;
 
-SEN0161_Diag_t SEN0161_GetDiagnostics(void);
+SEN0161_Diag_t SEN0161_GetDiagnostics(const adc_dma_config_t *cfg);
 
 #ifdef __cplusplus
 }

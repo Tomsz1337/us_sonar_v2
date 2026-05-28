@@ -16,7 +16,7 @@ void adc_dma_init(adc_dma_config_t *cfg)
     channel_config_set_dreq(&dma_cfg, DREQ_ADC);
 }
 
-void adc_dma_apply_config(const adc_dma_config_t *cfg)
+void adc_dma_apply_config(adc_dma_config_t *cfg)
 {
     adc_run(false);
     adc_fifo_drain();

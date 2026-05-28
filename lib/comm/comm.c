@@ -1,5 +1,4 @@
 #include "comm.h"
-#include "transport.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdbool.h>
@@ -93,4 +92,26 @@ cmd_id_t comm_get_cmd(void)
 void comm_clear_cmd(void)
 {
     current_cmd = CMD_NONE;
+}
+
+comm_diag_t comm_get_diagnostics(void)
+{
+    comm_diag_t diag = {0};
+
+    diag.raw_transport = transport_get_diagnostics();
+    
+    if (diag.raw_transport.init_status == TRANSPORT_STATUS_OK && 
+        diag.raw_transport.media_active && 
+        diag.raw_transport.socket_bound)
+    {
+        diag.transport_ok = true;
+    }
+    else
+    {
+        diag.transport_ok = false;
+    }
+
+    diag.last_tx_seq = seq_tx;
+
+    return diag;
 }

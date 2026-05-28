@@ -11,6 +11,8 @@ static int idx = 0;
 static uart_inst_t *gps_uart;
 static gps_data_t current_gps_data = {.is_fixed = false, .altitude = 0, .latitude = 0, .longitude = 0};
 
+static bool dollar_detected = false;
+
 int gps_driver_init(uart_inst_t *uart_inst) 
 {
     gps_uart = uart_inst;
@@ -135,6 +137,7 @@ void gps_driver_process(void)
         { 
             idx = 0;    
             line_buf[idx++] = c;
+            dollar_detected = true;
         } 
         else if(c == '\n' || c == '\r') 
         {
@@ -183,4 +186,18 @@ float gps_get_latitude()
 float gps_get_longitude()
 {
     return current_gps_data.longitude;
+}
+
+gps_diag_t gps_driver_get_diagnostics(void)
+{
+    gps_diag_t diag;
+
+    diag.uart_data_received = dollar_detected;
+    diag.is_fixed = current_gps_data.is_fixed;
+    diag.satellites = current_gps_data.satellites;
+    diag.valid_rmc = current_gps_data.valid;
+
+    dollar_detected = false;
+
+    return diag;
 }

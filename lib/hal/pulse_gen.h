@@ -15,8 +15,7 @@ typedef struct {
     uint sm;    ///< State machine number(0-3)
     uint32_t freqHz;
     uint pin;
-    uint32_t nPulses
-
+    uint32_t nPulses;
 }pulse_gen_cfg_t;
 
 

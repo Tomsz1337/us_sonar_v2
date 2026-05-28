@@ -1,9 +1,11 @@
 #include "i2c_hal.h"
 
+static uint baudrate;
+
 uint i2c_init_HAL(const i2c_config_t *cfg)
 {
     uint b = i2c_init(cfg->i2c, cfg->baudrate);
-
+    baudrate = b;
     gpio_set_function(cfg->sda_pin, GPIO_FUNC_I2C);
     gpio_set_function(cfg->scl_pin, GPIO_FUNC_I2C);
 
@@ -50,7 +52,7 @@ i2c_hal_diag_t i2c_hal_get_diagnostics(const i2c_config_t *cfg)
     diag.scl_idle_high = gpio_get(cfg->scl_pin);
 
     // 4. Get the real speed calculated by the hardware clock architecture
-    diag.actual_baudrate = i2c_get_baudrate(cfg->i2c);
+    diag.actual_baudrate = baudrate;
 
     return diag;
 }

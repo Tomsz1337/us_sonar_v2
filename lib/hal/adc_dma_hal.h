@@ -9,11 +9,11 @@ typedef struct {
     uint gpio_pin;
     float sample_rate;
     uint channel;
-    dma_channel_config dma_chan_cfg
+    dma_channel_config dma_chan_cfg;
 } adc_dma_config_t;
 
 void adc_dma_init(adc_dma_config_t *cfg); 
-void adc_dma_apply_config(const adc_dma_config_t *cfg);
+void adc_dma_apply_config(adc_dma_config_t *cfg);
 void adc_dma_start(uint16_t *buffer, size_t count);
 void adc_dma_wait(void);
 
