@@ -24,7 +24,7 @@ extern "C" {
 
 /// TUSS4470 settings structure
 typedef struct {
-    spi_config_t TUSS4470_spi_config;       ///< SPI configuration
+    spi_config_t *TUSS4470_spi_config;       ///< SPI configuration
     pulse_gen_cfg_t *pg_cfg;                ///< pulse generator settings
    
     // Register settings

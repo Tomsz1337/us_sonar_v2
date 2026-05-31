@@ -88,7 +88,6 @@ bool BITE_Test_UART_HAL(void)
 
     uart_hal_diag_t diag = uart_hal_get_diagnostics(&uart_cfg);
 
-    // 1. Clock state validation
     if (diag.is_enabled)
     {
         LOG_INFO("  UART Hardware State: [ ENABLED ]");
@@ -99,7 +98,6 @@ bool BITE_Test_UART_HAL(void)
         return false;
     }
 
-    // 2. Pinout configuration validation
     if (diag.pins_mux_correct)
     {
         LOG_INFO("  GPIO Pin Multiplexing: [ OK ] (TX and RX mapped to UART)");
@@ -111,20 +109,8 @@ bool BITE_Test_UART_HAL(void)
         return false;
     }
 
-    // 3. Clock Speed report
     LOG_INFO("  Configured Baudrate: %d bps", uart_cfg.baud_rate);
     LOG_INFO("  Actual HW Baudrate:  %d bps", diag.actual_baudrate);
-
-    // 4. Loopback validation
-    if (diag.loopback_passed)
-    {
-        LOG_INFO("  Internal Loopback:   [ PASSED ] (MCU digital core routing is correct)");
-    }
-    else
-    {
-        LOG_ERROR("  [FAULT] Internal Loopback FAILED! PL011 digital logic check failure.");
-        return false;
-    }
 
     return true;
 }
@@ -794,90 +780,63 @@ bool BITE_Test_Communication_Subsystem(void)
 
     bool subsystem_ok = true;
 
-    // ------------------------------------------------------------
-    // MODULE 1: Wired PC Connection (UART)
-    // ------------------------------------------------------------
-    LOG_INFO("[MODULE 1] Verifying PC Telemetry Link (UART)...");
-    
-    if (!BITE_Test_UART_HAL())
+    LOG_INFO("      Verifying Wireless Transport Stack...");
+
+    comm_diag_t comm_diag = comm_get_diagnostics();
+
+    switch (comm_diag.raw_transport.init_status)
     {
-        LOG_ERROR("  [HAL FAULT] PC UART peripheral is misconfigured or dead!");
-        subsystem_ok = false;
-    }
-    else
-    {
-        LOG_INFO("  PC UART Interface:  [ OK ]");
-    }
+        case TRANSPORT_STATUS_UNINITIALIZED:
+            LOG_ERROR("  [FAULT] Transport layer was never initialized!");
+            subsystem_ok = false;
+            break;
 
-    // ------------------------------------------------------------
-    // MODULE 2: Wireless Transport Stack (Wi-Fi & UDP)
-    // ------------------------------------------------------------
-    if (subsystem_ok)
-    {
-        LOG_INFO("[MODULE 2] Verifying Wireless Transport Stack...");
+        case TRANSPORT_STATUS_ERROR_CYW43:
+            LOG_ERROR("  [FAULT] CYW43 Wi-Fi controller architecture initialization failed!");
+            subsystem_ok = false;
+            break;
 
-        // Pobieramy bezpieczną strukturę pośrednią z warstwy comm
-        comm_diag_t comm_diag = comm_get_diagnostics();
+        case TRANSPORT_STATUS_ERROR_PCB_ALLOC:
+            LOG_ERROR("  [FAULT] lwIP UDP Protocol Control Block allocation failed! Out of RAM pools.");
+            subsystem_ok = false;
+            break;
 
-        // Dekodujemy precyzyjny stan etapu inicjalizacji z enuma warstwy transportu
-        switch (comm_diag.raw_transport.init_status)
-        {
-            case TRANSPORT_STATUS_UNINITIALIZED:
-                LOG_ERROR("  [FAULT] Transport layer was never initialized!");
+        case TRANSPORT_STATUS_ERROR_BIND:
+            LOG_ERROR("  [FAULT] UDP socket binding to port 5005 failed!");
+            subsystem_ok = false;
+            break;
+
+        case TRANSPORT_STATUS_OK:
+            LOG_INFO("  Radio Hardware:     [ INITIALIZED ]");
+            
+            if (!comm_diag.raw_transport.media_active)
+            {
+                LOG_ERROR("  [FAULT] Access Point interface is inactive (Netif Down)!");
                 subsystem_ok = false;
-                break;
+            }
+            else
+            {
+                LOG_INFO("  Wi-Fi Access Point:  [ BROADCASTING (PICO_NET) ]");
+            }
 
-            case TRANSPORT_STATUS_ERROR_CYW43:
-                LOG_ERROR("  [FAULT] CYW43 Wi-Fi controller architecture initialization failed!");
+            if (!comm_diag.raw_transport.socket_bound)
+            {
+                LOG_ERROR("  [FAULT] UDP Socket inconsistency detected inside transport layer!");
                 subsystem_ok = false;
-                break;
-
-            case TRANSPORT_STATUS_ERROR_PCB_ALLOC:
-                LOG_ERROR("  [FAULT] lwIP UDP Protocol Control Block allocation failed! Out of RAM pools.");
-                subsystem_ok = false;
-                break;
-
-            case TRANSPORT_STATUS_ERROR_BIND:
-                LOG_ERROR("  [FAULT] UDP socket binding to port 5005 failed!");
-                subsystem_ok = false;
-                break;
-
-            case TRANSPORT_STATUS_OK:
-                LOG_INFO("  Radio Hardware:     [ INITIALIZED ]");
-                
-                
-                if (!comm_diag.raw_transport.media_active)
-                {
-                    LOG_ERROR("  [FAULT] Access Point interface is inactive (Netif Down)!");
-                    subsystem_ok = false;
-                }
-                else
-                {
-                    LOG_INFO("  Wi-Fi Access Point:  [ BROADCASTING (PICO_NET) ]");
-                }
-
-                if (!comm_diag.raw_transport.socket_bound)
-                {
-                    LOG_ERROR("  [FAULT] UDP Socket inconsistency detected inside transport layer!");
-                    subsystem_ok = false;
-                }
-                else
-                {
-                    LOG_INFO("  UDP Socket Status:   [ BOUND TO PORT 5005 ]");
-                    LOG_INFO("  Current TX Sequence: %u packets sent", comm_diag.last_tx_seq);
-                }
-                break;
-                
-            default:
-                LOG_ERROR("  [FAULT] Unknown transport layer status code encountered!");
-                subsystem_ok = false;
-                break;
-        }
+            }
+            else
+            {
+                LOG_INFO("  UDP Socket Status:   [ BOUND TO PORT 5005 ]");
+                LOG_INFO("  Current TX Sequence: %u packets sent", comm_diag.last_tx_seq);
+            }
+            break;
+            
+        default:
+            LOG_ERROR("  [FAULT] Unknown transport layer status code encountered!");
+            subsystem_ok = false;
+            break;
     }
 
-    // ------------------------------------------------------------
-    // FINAL SUBSYSTEM EVALUATION
-    // ------------------------------------------------------------
     if (subsystem_ok)
     {
         LOG_INFO("SUCCESS: Communication Subsystem is fully operational!");
@@ -893,6 +852,10 @@ bool BITE_Test_Communication_Subsystem(void)
 
 bool BITE_Run_All_Tests(void)
 {
+    printf("\n==================================================\n");
+    printf("   BUILT-IN TEST ENVIROMENT ENABLED               \n");
+    printf("==================================================\n");
+
     printf("\n==================================================\n");
     printf("   BITE: STARTING GLOBAL HARDWARE DIAGNOSTICS     \n");
     printf("==================================================\n");

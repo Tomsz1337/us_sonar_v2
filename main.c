@@ -66,6 +66,13 @@ spi_config_t spi_cfg = {
         .data_bits = 8,
         .spi = spi0
     };
+pulse_gen_cfg_t pg_cfg = {
+    .pin = 18,
+    .sm = 0,
+    .freqHz = 200000,
+    .pio = pio0,
+    .nPulses = 16
+};
 bmp085_calib_t bmp;
 sen0161_cfg_t ph_cfg = {
         .v_offset = 2.5f,
@@ -88,29 +95,22 @@ int main()
     spi_hal_init(&spi_cfg);
 
     // ===== DRIVERS =====
-    printf("gps_init\n");
     gps_driver_init(uart_cfg.inst);
     gps_data[0] = (uint16_t)(gps_get_latitude() * 10);
     gps_data[1] = (uint16_t)(gps_get_longitude() * 10);
     gps_data[2] = (uint16_t)(gps_get_altitude() * 10);
-    printf("bmp_init\n");
     bmp085_init(&i2c_cfg);
     bmp085_read_calibration(&i2c_cfg, 0x77, &bmp);
     bmp085_get_altitude(gps_get_altitude());
-    printf("tuss_init\n");
-    TUSS4470.TUSS4470_spi_config = spi_cfg;
-    TUSS4470.pg_cfg->pin = 18;
-    TUSS4470.pg_cfg->nPulses = 16;
-    TUSS4470.pg_cfg->freqHz = 200000;
-    TUSS4470.pg_cfg->pio = pio0;
-    TUSS4470.pg_cfg->sm = 0;
+    TUSS4470.TUSS4470_spi_config = &spi_cfg;
+    TUSS4470.pg_cfg = &pg_cfg;
     TUSS4470.VDRV_CTRL = 0x0F;  
     TUSS4470.BPF_CONFIG_1 = 0x1D;  
     TUSS4470.DEV_CTRL_2 = 0x00;
     TUSS4470.BURST_PULSE = 0x10;
     TUSS4470.ECHO_INT_CONFIG = 0x19;
-
     TUSS4470_init(&TUSS4470, tx_buff);
+
     printf("init done starting bite...\n");
     for(int i = 5; i > 0; --i)
     {
