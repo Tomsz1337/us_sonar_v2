@@ -38,7 +38,7 @@ void TUSS4470_read(TUSS4470_config *cfg, uint8_t addr, uint8_t *rx_buff)
 
 void TUSS4470_init(TUSS4470_config *cfg, uint8_t *tx_buff)
 {
-	pulse_gen_program_init(cfg->pg_cfg);
+	//pulse_gen_program_init(cfg->pg_cfg);
 
 	TUSS4470_write(cfg, BPF_CONFIG_1_addr, cfg->BPF_CONFIG_1, tx_buff);
 	TUSS4470_write(cfg, BPF_CONFIG_2_addr, cfg->BPF_CONFIG_2, tx_buff);

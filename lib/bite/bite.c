@@ -375,7 +375,7 @@ bool BITE_Test_Sonar_Subsystem(void)
     // 2. Layer 2: Chip Specific Communication & Status Check
     if (subsystem_ok)
     {
-        LOG_INFO("[LAYER 2] Communicating with TUSS4470 Controller...");
+        LOG_INFO("Communicating with TUSS4470 Controller...");
 
         TUSS4470_Diag_t tuss_diag = TUSS4470_GetDiagnostics(&TUSS4470);
 
@@ -446,7 +446,7 @@ bool BITE_Test_PH_Subsystem(void)
     // 2. Layer 2: Sensor Physical Integrity Check
     if (subsystem_ok)
     {
-        LOG_INFO("[LAYER 2] Analyzing pH Probe Signal Integrity...");
+        LOG_INFO("Analyzing pH Probe Signal Integrity...");
         SEN0161_Diag_t ph_diag = SEN0161_GetDiagnostics(&adc_cfg_us);
 
         LOG_INFO("  Read ADC Voltage:   %.3f V", ph_diag.raw_voltage);
@@ -505,7 +505,7 @@ bool BITE_Test_GPS_Subsystem(void)
     // 2. Layer 2: GPS Stream and Parser Integrity Check
     if (subsystem_ok)
     {
-        LOG_INFO("[LAYER 2] Processing GPS NMEA Data Stream...");
+        LOG_INFO("Processing GPS NMEA Data Stream...");
         
         for (int i = 0; i < 50; i++)
         {
@@ -561,7 +561,7 @@ bool BITE_Test_GPS_Subsystem(void)
 bool BITE_Test_HDC2080_Subsystem(void)
 {
     LOG_INFO("==================================================");
-    LOG_INFO("BITE: Starting HDC2080 (Env Sensor) Subsystem Test.");
+    LOG_INFO("BITE: Starting Env Sensor (HDC2080) Subsystem Test.");
     LOG_INFO("==================================================");
 
     bool subsystem_ok = true;
@@ -577,7 +577,7 @@ bool BITE_Test_HDC2080_Subsystem(void)
     // 2. Layer 2: Chip Communication and ID Verification
     if (subsystem_ok)
     {
-        LOG_INFO("[LAYER 2] Authenticating HDC2080 Chip ID via I2C...");
+        LOG_INFO("Authenticating HDC2080 Chip ID via I2C...");
 
         hdc2080_diag_t hdc_diag = hdc2080_get_diagnostics(&i2c_cfg);
 
@@ -638,7 +638,7 @@ bool BITE_Test_HDC2080_Subsystem(void)
 bool BITE_Test_DS18B20_Subsystem(void)
 {
     LOG_INFO("==================================================");
-    LOG_INFO("BITE: Starting DS18B20 (Water Temp) Subsystem Test");
+    LOG_INFO("BITE: Starting Water Temp (DS18B20) Subsystem Test");
     LOG_INFO("==================================================");
 
     bool subsystem_ok = true;
@@ -654,7 +654,7 @@ bool BITE_Test_DS18B20_Subsystem(void)
     // 2. Layer 2: Sensor Specific Protocol & Integrity Check
     if (subsystem_ok)
     {
-        LOG_INFO("[LAYER 2] Interrogating DS18B20 Scratchpad over OneWire...");
+        LOG_INFO("Interrogating DS18B20 Scratchpad over OneWire...");
 
         ds18b20_diag_t ds_diag = ds18b20_get_diagnostics();
 
@@ -716,7 +716,7 @@ bool BITE_Test_DS18B20_Subsystem(void)
 bool BITE_Test_BMP085_Subsystem(void)
 {
     LOG_INFO("==================================================");
-    LOG_INFO("BITE: Starting BMP085 (Baro Sensor) Subsystem Test");
+    LOG_INFO("BITE: Starting Barometric (BMP085) Subsystem Test");
     LOG_INFO("==================================================");
 
     bool subsystem_ok = true;
@@ -731,7 +731,7 @@ bool BITE_Test_BMP085_Subsystem(void)
     // 2. Layer 2: Sensor Specific Verification
     if (subsystem_ok)
     {
-        LOG_INFO("[LAYER 2] Checking Barometric Sensor Identity & ROM...");
+        LOG_INFO("Checking Barometric Sensor Identity & ROM...");
 
         bmp085_diag_t bmp_diag = bmp085_get_diagnostics(&i2c_cfg, &bmp);
 
@@ -845,7 +845,7 @@ bool BITE_Test_Communication_Subsystem(void)
             case TRANSPORT_STATUS_OK:
                 LOG_INFO("  Radio Hardware:     [ INITIALIZED ]");
                 
-                // Weryfikacja logicznego stanu interfejsu sieciowego AP
+                
                 if (!comm_diag.raw_transport.media_active)
                 {
                     LOG_ERROR("  [FAULT] Access Point interface is inactive (Netif Down)!");
@@ -909,7 +909,6 @@ bool BITE_Run_All_Tests(void)
     ph_stat = BITE_Test_PH_Subsystem();
 
     system_status = comm_stat && sonar_stat && bmp_stat && ds_stat && hdc_stat && gps_stat && ph_stat;
-    // Globalna ocena stanu zdrowia urządzenia przed wypłynięciem
     if(system_status)
     {
         printf("\n>>> GLOBAL BITE RESULT: SUCCESS (All systems operational) <<<\n");

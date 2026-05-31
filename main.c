@@ -28,47 +28,33 @@ static uint16_t captureBuffer[NUM_SAMPLES];
 static uint16_t phBuffer[200];
 static uint16_t sensor_data[5];
 static uint16_t gps_data[3];
-
+static uint8_t tx_buff[2] = {0};
 static bool sonar_stream_enabled = false;
 volatile cmd_id_t cmd = CMD_NONE;
 
-int main() 
-{
-    stdio_init_all(); 
-    comm_init();
-    
-     // ===== HAL CONFIG =====
-    i2c_config_t i2c_cfg = {
+i2c_config_t i2c_cfg = {
         .i2c = i2c0,
         .baudrate = 100000,
         .sda_pin = 0,
         .scl_pin = 1
     };
-    i2c_init_HAL(&i2c_cfg);
-
-    adc_dma_config_t adc_cfg_us = {
+adc_dma_config_t adc_cfg_us = {
         .adc_channel = 0,
         .gpio_pin = 26,
         .sample_rate = 50000
     };
-    adc_dma_config_t adc_cfg_ph = {
-        .adc_channel = 2,
-        .gpio_pin = 28,
-        .sample_rate = 1000
-    };
-    adc_dma_init(&adc_cfg_us);
-
-    uart_config_t uart_cfg = {
+adc_dma_config_t adc_cfg_ph = {
+    .adc_channel = 2,
+    .gpio_pin = 28,
+    .sample_rate = 1000
+};
+uart_config_t uart_cfg = {
         .inst = uart1,
         .tx_pin = 8,
         .rx_pin = 9,
         .baud_rate = 9600
     };
-    uart_hal_init(&uart_cfg);
-
-    onewire_init(pio1,16);
-
-    spi_config_t spi_cfg = {
+spi_config_t spi_cfg = {
         .sck_pin = 2,
         .miso_pin = 3,
         .mosi_pin = 4,
@@ -80,27 +66,38 @@ int main()
         .data_bits = 8,
         .spi = spi0
     };
-    spi_hal_init(&spi_cfg);
-
-    // ===== DRIVERS =====
-    gps_driver_init(uart_cfg.inst);
-    gps_data[0] = (uint16_t)(gps_get_latitude() * 10);
-    gps_data[1] = (uint16_t)(gps_get_longitude() * 10);
-    gps_data[2] = (uint16_t)(gps_get_altitude() * 10);
-
-    bmp085_calib_t bmp;
-    bmp085_init(&i2c_cfg);
-    bmp085_read_calibration(&i2c_cfg, 0x77, &bmp);
-    bmp085_get_altitude(gps_get_altitude());
-
-    sen0161_cfg_t ph_cfg = {
+bmp085_calib_t bmp;
+sen0161_cfg_t ph_cfg = {
         .v_offset = 2.5f,
         .m_slope = 3.5f,
         .voltage_divider_ratio = 1.0f
     };
+TUSS4470_config TUSS4470;
 
-    TUSS4470_config TUSS4470;
-    uint8_t tx_buff[2] = {0};
+int main() 
+{
+    stdio_init_all(); 
+    comm_init();
+    
+     // ===== HAL CONFIG =====
+    
+    i2c_init_HAL(&i2c_cfg);
+    adc_dma_init(&adc_cfg_us);
+    uart_hal_init(&uart_cfg);
+    onewire_init(pio1,16);
+    spi_hal_init(&spi_cfg);
+
+    // ===== DRIVERS =====
+    printf("gps_init\n");
+    gps_driver_init(uart_cfg.inst);
+    gps_data[0] = (uint16_t)(gps_get_latitude() * 10);
+    gps_data[1] = (uint16_t)(gps_get_longitude() * 10);
+    gps_data[2] = (uint16_t)(gps_get_altitude() * 10);
+    printf("bmp_init\n");
+    bmp085_init(&i2c_cfg);
+    bmp085_read_calibration(&i2c_cfg, 0x77, &bmp);
+    bmp085_get_altitude(gps_get_altitude());
+    printf("tuss_init\n");
     TUSS4470.TUSS4470_spi_config = spi_cfg;
     TUSS4470.pg_cfg->pin = 18;
     TUSS4470.pg_cfg->nPulses = 16;
@@ -114,12 +111,12 @@ int main()
     TUSS4470.ECHO_INT_CONFIG = 0x19;
 
     TUSS4470_init(&TUSS4470, tx_buff);
-    for(int i = 15; i > 0; --i)
+    printf("init done starting bite...\n");
+    for(int i = 5; i > 0; --i)
     {
         printf("%d\n", i);
         sleep_ms(1000);
     }
-    //#ifdef ENABLE_BITE
     if (!BITE_Run_All_Tests())
     {
         while (1) 
@@ -127,7 +124,6 @@ int main()
             tight_loop_contents();
         }
     }
-    //#endif
 
     while(cmd != CMD_RDY)
     {
