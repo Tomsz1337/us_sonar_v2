@@ -111,20 +111,14 @@ int main()
     TUSS4470.ECHO_INT_CONFIG = 0x19;
     TUSS4470_init(&TUSS4470, tx_buff);
 
-    printf("init done starting bite...\n");
-    for(int i = 5; i > 0; --i)
-    {
-        printf("%d\n", i);
-        sleep_ms(1000);
-    }
-    if (!BITE_Run_All_Tests())
+    if (!BITE_Self_Test_Run())
     {
         while (1) 
         {
             tight_loop_contents();
         }
     }
-
+    printf("Application started successfully. Entering main loop...\n");
     while(cmd != CMD_RDY)
     {
         cyw43_arch_poll();

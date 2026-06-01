@@ -884,3 +884,24 @@ bool BITE_Run_All_Tests(void)
     printf("==================================================\n\n");
     return system_status;
 }
+bool BITE_Self_Test_Run(void)
+{
+    while (1)
+    {
+        printf("\r\n==================================================");
+        printf("\r\n[BITE SYSTEM] Press 'y' to START tests, 'n' to SKIP: ");
+        
+        int c = getchar_timeout_us(4000000);
+        
+        if (c == 'y' || c == 'Y')
+        {
+            //printf("y\r\n\r\n");
+            return BITE_Run_All_Tests();
+        }
+        else if (c == 'n' || c == 'N')
+        {
+            printf("n\r\n\r\nSkipping hardware diagnostics...\r\n");
+            return true;
+        }
+    }
+}

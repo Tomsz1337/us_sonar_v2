@@ -1,6 +1,5 @@
 #include "NEO6M.h"
 #include <string.h>
-#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include "pico/time.h"
@@ -20,13 +19,11 @@ int gps_driver_init(uart_inst_t *uart_inst)
 
     uint64_t start_time = time_us_64();
     uint64_t last_print = 0;
-    printf("Searching for satellites (10s timeout)...\n");
 
     while(!current_gps_data.is_fixed)
     {
         if(time_us_64() - start_time > 10000000ULL) 
         {
-            printf("GPS init failed: Timeout reached!\n");
             return -1;
         }
         gps_driver_process();
@@ -34,11 +31,9 @@ int gps_driver_init(uart_inst_t *uart_inst)
         uint64_t now = time_us_64();
         if(now - last_print > 1000000ULL) 
         {
-            printf("Still searching...\n");
             last_print = now;
         }
     }
-    printf("GPS fixed\n");
     return 0;
 }
 

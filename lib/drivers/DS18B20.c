@@ -63,11 +63,8 @@ ds18b20_diag_t ds18b20_get_diagnostics(void)
         diag.crc_valid = false;
     }
 
-    // 4. Check for the infamous +85 *C power-on reset state.
-    // Bytes 0 and 1 store the temperature. 0x0550 represents exactly +85.0 *C.
-    // If we read this outside of a warm room, it usually means the conversion 
-    // command didn't get enough current (parasitic power fault) or failed.
-    uint32_t raw_temp = (data[1] << 8) | data[0];
+    // 4. Check for the  +85 *C power-on reset state.
+    uint32_t raw_temp = ((data[1] & 0xFF) << 8) | (data[0] & 0xFF);
     if (raw_temp == 0x0550)
     {
         diag.power_error_85c = true;
