@@ -64,8 +64,8 @@ ds18b20_diag_t ds18b20_get_diagnostics(void)
     }
 
     // 4. Check for the  +85 *C power-on reset state.
-    uint32_t raw_temp = ((data[1] & 0xFF) << 8) | (data[0] & 0xFF);
-    if (raw_temp == 0x0550)
+    float temp = ds18b20_read_temp();
+    if (temp == 85.0f)
     {
         diag.power_error_85c = true;
     }

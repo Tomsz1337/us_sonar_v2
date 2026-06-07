@@ -404,7 +404,7 @@ bool BITE_Test_Sonar_Subsystem(void)
 
     if (subsystem_ok)
     {
-        LOG_INFO("SUCCESS: Sonar Subsystem is hardware-ready!");
+        LOG_INFO("SUCCESS: Sonar Subsystem is fully operational!");
     }
     else
     {
@@ -479,9 +479,9 @@ bool BITE_Test_GPS_Subsystem(void)
     LOG_INFO("==================================================");
 
     bool subsystem_ok = true;
+    bool fixed = false;
 
     // 1. Layer 1: Hardware Abstraction Layer Check
-    // Verifies if the MCU UART peripheral is enabled and pins are muxed correctly
     if (subsystem_ok && !BITE_Test_UART_HAL())
     {
         LOG_ERROR("  [HAL FAULT] UART communication core failure! Aborting.");
@@ -500,8 +500,8 @@ bool BITE_Test_GPS_Subsystem(void)
         }
 
         gps_diag_t gps_diag = gps_driver_get_diagnostics();
+        fixed = gps_diag.is_fixed;
 
-        // Verify if characters are actually arriving from the module
         if (!gps_diag.uart_data_received)
         {
             LOG_ERROR("  [FAULT] No NMEA data stream detected! Check if GPS TX is wired to MCU RX.");
@@ -512,7 +512,6 @@ bool BITE_Test_GPS_Subsystem(void)
             LOG_INFO("  UART Data Stream:   [ ACTIVE ] ($ signs successfully parsed)");
             LOG_INFO("  Satellites Tracked: %d", gps_diag.satellites);
 
-            // Verify satellite structural FIX status
             if (!gps_diag.is_fixed)
             {
                 LOG_WARN("  [ALERT] GPS Position is NOT FIXED! (Device is working, but needs outdoor view).");
@@ -532,9 +531,14 @@ bool BITE_Test_GPS_Subsystem(void)
         }
     }
 
-    if (subsystem_ok)
+    if (subsystem_ok && fixed)
     {
-        LOG_INFO("SUCCESS: GPS Subsystem is hardware-ready!");
+        LOG_INFO("SUCCESS: GPS Subsystem is fully operational!");
+    }
+    else if(subsystem_ok && !fixed)
+    {
+        LOG_WARN("  [ALERT] GPS Subsystem is operational but positon is not fixed!");
+        LOG_INFO("SUCCESS: GPS Subsystem is working with default coordinates.");
     }
     else
     {
@@ -553,7 +557,6 @@ bool BITE_Test_HDC2080_Subsystem(void)
     bool subsystem_ok = true;
 
     // 1. Layer 1: Hardware Abstraction Layer Check
-    // Verifies if the MCU I2C controller is running and pull-up resistors are holding lines HIGH
     if (subsystem_ok && !BITE_Test_I2C_HAL())
     {
         LOG_ERROR("  [HAL FAULT] I2C communication core failure! Aborting.");
@@ -587,14 +590,12 @@ bool BITE_Test_HDC2080_Subsystem(void)
             {
                 LOG_INFO("  Silicon Identity:   [ VERIFIED TI HDC2080 ]");
                 
-                // Perform a quick functional sanity check of data conversion
                 float temp = hdc2080_read_temperature(&i2c_cfg);
                 float hum = hdc2080_read_humidity(&i2c_cfg);
 
                 LOG_INFO("  Current Ambient T:  %.2f *C", temp);
                 LOG_INFO("  Current Ambient H:  %.2f %%", hum);
 
-                // Basic operational boundaries check (Sanity test)
                 if (temp < -35.0f || temp > 75.0f || hum < 0.0f || hum > 100.0f)
                 {
                     LOG_WARN("  [ALERT] Environmental values out of normal limits. Conversion sanity failure.");
@@ -607,7 +608,6 @@ bool BITE_Test_HDC2080_Subsystem(void)
         }
     }
 
-    // Final Status Report inside the frame
     if (subsystem_ok)
     {
         LOG_INFO("SUCCESS: HDC2080 Subsystem is fully operational!");
@@ -617,7 +617,6 @@ bool BITE_Test_HDC2080_Subsystem(void)
         LOG_ERROR("FAILURE: HDC2080 Subsystem diagnostic failed!");
     }
 
-    // Single frame closer - always executes
     LOG_INFO("==================================================");
     return subsystem_ok;
 }
@@ -630,7 +629,6 @@ bool BITE_Test_DS18B20_Subsystem(void)
     bool subsystem_ok = true;
 
     // 1. Layer 1: Hardware Abstraction Layer Check
-    // Verifies if the PIO State Machine is running and the line is pulled HIGH
     if (subsystem_ok && !BITE_Test_OneWire_HAL())
     {
         LOG_ERROR("  [HAL FAULT] OneWire PIO engine failure! Aborting.");
@@ -646,7 +644,7 @@ bool BITE_Test_DS18B20_Subsystem(void)
 
         if (!ds_diag.presence_detected)
         {
-            LOG_ERROR("  [FAULT] No Presence Pulse detected! Sensor is missing, broken or dead.");
+            LOG_ERROR("  [FAULT] No Presence Pulse detected! Sensor is missing or broken.");
             subsystem_ok = false;
         }
         else
@@ -655,14 +653,13 @@ bool BITE_Test_DS18B20_Subsystem(void)
             
             if (!ds_diag.crc_valid)
             {
-                LOG_ERROR("  [FAULT] OneWire CRC8 Mismatch! Data stream corrupted by electromagnetic noise.");
+                LOG_ERROR("  [FAULT] OneWire CRC8 Mismatch! Data stream corrupted.");
                 subsystem_ok = false;
             }
             else
             {
                 LOG_INFO("  Data Integrity:     [ CRC OK ]");
                 
-                // Read actual physical temperature to report in log
                 float water_temp = ds18b20_read_temp();
                 
                 LOG_INFO("  Current Water Temp: %.2f *C", water_temp);
@@ -672,7 +669,6 @@ bool BITE_Test_DS18B20_Subsystem(void)
                     LOG_WARN("  [ALERT] Sensor reporting default +85 *C! Conversion failed or parasitic power drop.");
                 }
                 
-                // Real-world water temperature boundaries check
                 if (water_temp < -2.0f || water_temp > 45.0f)
                 {
                     LOG_WARN("  [ALERT] Temperature value is outside typical aquatic boundaries.");
@@ -685,7 +681,6 @@ bool BITE_Test_DS18B20_Subsystem(void)
         }
     }
 
-    // Final Status Report inside the frame
     if (subsystem_ok)
     {
         LOG_INFO("SUCCESS: DS18B20 Subsystem is fully operational!");
@@ -695,7 +690,6 @@ bool BITE_Test_DS18B20_Subsystem(void)
         LOG_ERROR("FAILURE: DS18B20 Subsystem diagnostic failed!");
     }
 
-    // Single frame closer - always executes
     LOG_INFO("==================================================");
     return subsystem_ok;
 }
@@ -707,14 +701,12 @@ bool BITE_Test_BMP085_Subsystem(void)
 
     bool subsystem_ok = true;
 
-    // 1. Layer 1: Hardware Abstraction Layer Check
     if (subsystem_ok && !BITE_Test_I2C_HAL())
     {
         LOG_ERROR("  [HAL FAULT] I2C communication core failure! Aborting.");
         subsystem_ok = false;
     }
 
-    // 2. Layer 2: Sensor Specific Verification
     if (subsystem_ok)
     {
         LOG_INFO("Checking Barometric Sensor Identity & ROM...");
@@ -741,12 +733,9 @@ bool BITE_Test_BMP085_Subsystem(void)
             {
                 LOG_INFO("  EEPROM Calib ROM:   [ VALID ]");
 
-                // Read current atmospheric pressure to verify data pipeline conversion
-                // pass false to read raw station pressure for basic evaluation
                 float press_hpa = bmp085_get_pressure_hpa(&i2c_cfg, &bmp, false);
                 LOG_INFO("  Station Pressure:   %.2f hPa", press_hpa);
 
-                // Earth real-world atmospheric pressure sanity check (typically between 850 and 1080 hPa)
                 if (press_hpa < 800.0f || press_hpa > 1150.0f)
                 {
                     LOG_WARN("  [ALERT] Pressure value is outside realistic geographic boundaries.");
@@ -759,7 +748,6 @@ bool BITE_Test_BMP085_Subsystem(void)
         }
     }
 
-    // Final Status Report inside the frame
     if (subsystem_ok)
     {
         LOG_INFO("SUCCESS: BMP085 Subsystem is fully operational!");
@@ -878,7 +866,7 @@ bool BITE_Run_All_Tests(void)
     }
     else
     {
-        printf("\n>>> GLOBAL BITE RESULT: CRITICAL FAULT (Startup aborted) <<<\n");
+        printf("\n>>> GLOBAL BITE RESULT: CRITICAL FAULT (Startup aborted)  <<<\n");
     }
 
     printf("==================================================\n\n");
@@ -895,7 +883,6 @@ bool BITE_Self_Test_Run(void)
         
         if (c == 'y' || c == 'Y')
         {
-            //printf("y\r\n\r\n");
             return BITE_Run_All_Tests();
         }
         else if (c == 'n' || c == 'N')

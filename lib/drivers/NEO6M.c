@@ -8,7 +8,7 @@ static char line_buf[128];
 static int idx = 0;
 
 static uart_inst_t *gps_uart;
-static gps_data_t current_gps_data = {.is_fixed = false, .altitude = 0, .latitude = 0, .longitude = 0};
+static gps_data_t current_gps_data = {.is_fixed = false, .altitude = 300, .latitude = 0, .longitude = 0};
 
 static bool dollar_detected = false;
 

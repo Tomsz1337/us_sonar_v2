@@ -49,16 +49,16 @@ adc_dma_config_t adc_cfg_ph = {
     .sample_rate = 1000
 };
 uart_config_t uart_cfg = {
-        .inst = uart1,
-        .tx_pin = 8,
-        .rx_pin = 9,
+        .inst = uart0,
+        .tx_pin = 12,
+        .rx_pin = 13,
         .baud_rate = 9600
     };
 spi_config_t spi_cfg = {
-        .sck_pin = 2,
-        .miso_pin = 3,
-        .mosi_pin = 4,
-        .csn_pin = 5,
+        .sck_pin = 18,
+        .miso_pin = 16,
+        .mosi_pin = 19,
+        .csn_pin = 17,
         .baud_rate = 500000,
         .cpha = 1,
         .cpol = 0,
@@ -67,7 +67,7 @@ spi_config_t spi_cfg = {
         .spi = spi0
     };
 pulse_gen_cfg_t pg_cfg = {
-    .pin = 18,
+    .pin = 21,
     .sm = 0,
     .freqHz = 200000,
     .pio = pio0,
@@ -91,7 +91,7 @@ int main()
     i2c_init_HAL(&i2c_cfg);
     adc_dma_init(&adc_cfg_us);
     uart_hal_init(&uart_cfg);
-    onewire_init(pio1,16);
+    onewire_init(pio1,10);
     spi_hal_init(&spi_cfg);
 
     // ===== DRIVERS =====
