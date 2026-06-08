@@ -86,7 +86,7 @@ int main()
     stdio_init_all(); 
     comm_init();
     
-     // ===== HAL CONFIG =====
+    // ===== HAL CONFIG =====
     
     i2c_init_HAL(&i2c_cfg);
     adc_dma_init(&adc_cfg_us);
@@ -104,11 +104,12 @@ int main()
     bmp085_get_altitude(gps_get_altitude());
     TUSS4470.TUSS4470_spi_config = &spi_cfg;
     TUSS4470.pg_cfg = &pg_cfg;
-    TUSS4470.VDRV_CTRL = 0x0F;  
+    TUSS4470.VDRV_CTRL = 0x01;  
     TUSS4470.BPF_CONFIG_1 = 0x1D;  
     TUSS4470.DEV_CTRL_2 = 0x00;
     TUSS4470.BURST_PULSE = 0x10;
     TUSS4470.ECHO_INT_CONFIG = 0x19;
+    sleep_ms(2000);
     TUSS4470_init(&TUSS4470, tx_buff);
 
     if (!BITE_Self_Test_Run())
@@ -128,9 +129,14 @@ int main()
     comm_send_ack(CMD_RDY);
     comm_send_gps(gps_data, 3);
     cmd = CMD_NONE;
-    
+    uint8_t buff[2];
+
     while(1)
     {   
+	// TUSS4470_read(&TUSS4470, 0x1D, buff);
+    // //TUSS4470_write(&TUSS4470, 0x10, 0xcc, tx_buff);
+    // //spi_write_blocking(spi0, buff, 2);
+    // sleep_ms(500);
         cyw43_arch_poll();
     
         if(cmd != CMD_NONE)

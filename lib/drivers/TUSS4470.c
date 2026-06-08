@@ -2,7 +2,7 @@
 #include "pico/stdlib.h" 
 #include "hardware/gpio.h"
 #include "pulse_gen.h"
-
+#include <stdio.h>
 uint8_t SPI_oddParity(uint8_t hNibble, uint8_t lNibble)
 {
 	uint16_t SPIframe = (hNibble << 8) | lNibble;
@@ -65,10 +65,9 @@ TUSS4470_Diag_t TUSS4470_GetDiagnostics(TUSS4470_config *cfg)
 	uint8_t buff[2];
     TUSS4470_Diag_t diag = {0};
 	TUSS4470_read(cfg, 0x1D, buff);
-    diag.device_id = buff[0];
+    diag.device_id = buff[1];
 	TUSS4470_read(cfg, 0x1E, buff);
-    diag.rev_id    = buff[0];
-
+    diag.rev_id    = buff[1];
     if(diag.device_id == 0xB9) 
 	{
         diag.communication_ok = true;
@@ -79,7 +78,7 @@ TUSS4470_Diag_t TUSS4470_GetDiagnostics(TUSS4470_config *cfg)
         return diag; 
     }
 	TUSS4470_read(cfg, 0x1C, buff);
-    diag.fault_status = buff[0];
+    diag.fault_status = buff[1];
 
     diag.vdrv_ready    = (diag.fault_status & (1 << 3)) ? true : false; 
     diag.pulse_num_flt = (diag.fault_status & (1 << 2)) ? true : false; 
