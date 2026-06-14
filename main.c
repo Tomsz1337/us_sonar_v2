@@ -119,24 +119,17 @@ int main()
             tight_loop_contents();
         }
     }
-    printf("Application started successfully. Entering main loop...\n");
     while(cmd != CMD_RDY)
     {
         cyw43_arch_poll();
-        //comm_send_rdy();
         sleep_ms(1);
     }
     comm_send_ack(CMD_RDY);
     comm_send_gps(gps_data, 3);
     cmd = CMD_NONE;
-    uint8_t buff[2];
 
     while(1)
     {   
-	// TUSS4470_read(&TUSS4470, 0x1D, buff);
-    // //TUSS4470_write(&TUSS4470, 0x10, 0xcc, tx_buff);
-    // //spi_write_blocking(spi0, buff, 2);
-    // sleep_ms(500);
         cyw43_arch_poll();
     
         if(cmd != CMD_NONE)
